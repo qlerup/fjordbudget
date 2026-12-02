@@ -231,6 +231,26 @@ def create_app(config=None):
             result.append(item)
         return sorted(result, key=lambda item: item['name'].casefold())
 
+    def merchant_merge_candidates(db):
+        rows = db.execute("""WITH local_rules(title,name) AS (
+                SELECT title,merchant FROM merchant_rules WHERE source='live'
+                UNION SELECT transaction_title(t.description),t.merchant FROM transactions t
+                JOIN accounts a ON a.id=t.account_id
+                WHERE a.source='live' AND t.merchant_manual=1 AND t.merchant IS NOT NULL
+            )
+            SELECT DISTINCT r.merchant,l.name FROM community_rules r
+            JOIN local_rules l ON l.title=r.bank_key
+            WHERE EXISTS (SELECT 1 FROM community_settings WHERE enabled=1)
+            AND NOT EXISTS (SELECT 1 FROM community_merchant_alias a WHERE a.server_name=r.merchant)
+            AND NOT EXISTS (SELECT 1 FROM community_sent s WHERE s.bank_text=r.bank_key
+                 AND (s.submitted_merchant=r.merchant OR s.local_merchant=r.merchant OR s.status='merged'))
+            ORDER BY r.merchant,l.name""")
+        candidates = {}
+        for server, local in rows:
+            if merchant_key(server) != merchant_key(local):
+                candidates.setdefault(server, []).append(local)
+        return candidates
+
     @app.post('/api/merchant-library/merge')
     def merge_community_merchant():
         data=request.get_json(silent=True) or {}
@@ -239,12 +259,8 @@ def create_app(config=None):
             raise ValueError('Vælg to forhandlere.')
         with connect(db_path) as db:
             db.execute('BEGIN IMMEDIATE')
-            if not community_lookup(db,'live') or not db.execute('SELECT 1 FROM community_rules WHERE merchant=?',(server,)).fetchone():
-                raise ValueError('Fællesforhandleren findes ikke længere.')
-            if not db.execute("""SELECT 1 FROM merchant_rules WHERE source='live' AND merchant=?
-                UNION ALL SELECT 1 FROM transactions t JOIN accounts a ON a.id=t.account_id
-                WHERE a.source='live' AND t.merchant=? AND t.merchant_community=0 LIMIT 1""",(local,local)).fetchone():
-                raise ValueError('Den lokale forhandler findes ikke længere.')
+            if local not in merchant_merge_candidates(db).get(server, []):
+                raise ValueError('Der er ikke længere et fletteforslag for de to forhandlere.')
             db.execute("""INSERT INTO community_merchant_alias VALUES (?,?) ON CONFLICT(server_name)
                           DO UPDATE SET local_name=excluded.local_name""",(server,local))
             apply_learned_merchants(db,'live')
@@ -258,16 +274,8 @@ def create_app(config=None):
         if request.method == 'GET':
             with connect(db_path) as db:
                 items=merchant_library_items(db, source)
-                linked_names={}
-                server_names=[]
-                local_names=[]
-                if source=='live' and community_lookup(db, source):
-                    linked_names=dict(db.execute('SELECT server_name,local_name FROM community_merchant_alias'))
-                    server_names=[row[0] for row in db.execute('SELECT DISTINCT merchant FROM community_rules ORDER BY merchant')]
-                    local_names=[row[0] for row in db.execute("""SELECT merchant FROM merchant_rules WHERE source='live'
-                        UNION SELECT t.merchant FROM transactions t JOIN accounts a ON a.id=t.account_id
-                        WHERE a.source='live' AND t.merchant IS NOT NULL AND t.merchant_community=0 ORDER BY 1""")]
-                return jsonify(items=items,server_names=server_names,local_names=local_names,linked_names=linked_names)
+                candidates = merchant_merge_candidates(db) if source == 'live' else {}
+                return jsonify(items=items, merge_candidates=candidates)
 
         body = request.get_json(silent=True)
         merchant = body.get('merchant') if isinstance(body, dict) else None

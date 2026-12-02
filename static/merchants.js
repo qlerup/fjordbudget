@@ -245,19 +245,15 @@ async function loadMerchantLibrary(){
   showError('merchantLibraryError','');
   const result=await api('/api/merchant-library?source='+encodeURIComponent(source));
   const mergeForm=$('communityMergeForm');
-  mergeForm.hidden=source!=='live' || !result.server_names?.length || !result.local_names?.length;
-  function choices(id,names){
-    $(id).replaceChildren(new Option('Vælg forhandler',''),...(names||[]).map(name=>new Option(name,name)));
-  }
-  choices('mergeServer',result.server_names);
-  choices('mergeLocal',result.local_names);
-  const links=result.linked_names || {};
-  const suggested=(result.server_names || []).find(name=>!Object.hasOwn(links,name) &&
-    (result.local_names || []).some(local=>mergeNameKey(local)===mergeNameKey(name)));
-  if(suggested){
-    $('mergeServer').value=suggested;
-    $('mergeServer').dispatchEvent(new Event('change'));
-  }
+  const candidates=result.merge_candidates || {};
+  const names=Object.keys(candidates);
+  mergeForm.hidden=!names.length;
+  const server=$('mergeServer'),local=$('mergeLocal');
+  server.replaceChildren(...names.map(name=>new Option(name,name)));
+  server.onchange=()=>{
+    local.replaceChildren(...(candidates[server.value] || []).map(name=>new Option(name,name)));
+  };
+  server.onchange();
   $('merchantLibraryCount').textContent=result.items.length;
   $('merchantLibrary').innerHTML=result.items.length?result.items.map(item=>{
     const rules=item.rules.length?item.rules.map(rule=>{
@@ -281,12 +277,6 @@ function filterMerchantLibrary(){
 }
 $('merchantLibrarySearch').addEventListener('input',filterMerchantLibrary);
 window.loadMerchantLibrary=loadMerchantLibrary;
-function mergeNameKey(name){return name.toLocaleLowerCase('da').replace(/[^\p{L}\p{N}]/gu,'');}
-$('mergeServer').addEventListener('change',()=>{
-
-  const same=Array.from($('mergeLocal').options).find(option=>mergeNameKey(option.value)===mergeNameKey($('mergeServer').value));
-  $('mergeLocal').value=same?.value || '';
-});
 $('communityMergeForm').addEventListener('submit',async event=>{
   event.preventDefault();
   const button=event.submitter;button.disabled=true;

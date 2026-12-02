@@ -66,7 +66,7 @@ class CommunityClientTests(unittest.TestCase):
                          'mobilepay private person','pos 1234567890 private','pos transfer shop'})
 
     def test_server_merchant_visible_and_merge_uses_local_name(self):
-        self.seed('LOCAL SHOP', 'Local spelling')
+        self.seed('SHARED TEXT', 'Local spelling')
         self.sync.configure(True, CONSENT_VERSION)
         with connect(self.path) as db:
             db.execute("INSERT INTO community_rules VALUES ('shared text','Shared spelling',1)")
@@ -75,6 +75,12 @@ class CommunityClientTests(unittest.TestCase):
         token=re.search(r'name="csrf-token" content="([^"]+)"',client.get('/').text)[1]
         url='/api/merchant-library?source=live'
         self.assertIn('Shared spelling',[i['name'] for i in client.get(url).json['items']])
+        with connect(self.path) as db:
+            db.execute("INSERT INTO community_sent VALUES ('shared text','shared text','Shared spelling','Local spelling','merged')")
+        self.assertEqual(client.get(url).json['merge_candidates'], {})
+        with connect(self.path) as db:
+            db.execute('DELETE FROM community_sent')
+        self.assertEqual(client.get(url).json['merge_candidates'], {'Shared spelling':['Local spelling']})
         r=client.post('/api/merchant-library/merge',headers={'X-CSRF-Token':token},
                       json={'server':'Shared spelling','local':'Local spelling'})
         self.assertEqual(r.status_code,200)
