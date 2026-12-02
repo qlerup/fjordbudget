@@ -10,7 +10,7 @@
   <script src="/static/bank-guide.js?v=bank-guide-20261023" defer></script>
   <script src="/static/app.js?v=bank-guide-20261023" defer></script>
   <script src="/static/savings.js?v=house-goal-7" defer></script>
-  <script src="/static/merchants.js?v=merchant-spend" defer></script>
+  <script src="/static/merchants.js?v=unused-group" defer></script>
   <script src="/static/community.js?v=all-saved" defer></script>
   <link rel="stylesheet" href="/static/community.css?v=community-20261023">
 <link rel="apple-touch-icon" href="/static/logos/icon-180.png?v=brand-budget-green-20261005"><meta name="theme-color" content="#28533f"><link rel="manifest" href="/static/site.webmanifest"><link rel="stylesheet" href="/static/hub-session.css?v=email-update1"><script defer src="/static/hub-session.js?v=email-update1"></script>
@@ -108,7 +108,12 @@
     </form>
     <label class="search-field"><svg aria-hidden="true"><use href="#icon-search"/></svg><input id="merchantLibrarySearch" type="search" aria-label="Søg efter forhandler" aria-controls="merchantLibrary" placeholder="Søg efter forhandler"></label>
     <p id="merchantSearchEmpty" class="muted" role="status" hidden>Ingen forhandlere matcher din søgning.</p>
-    <div id="merchantLibrary" class="merchant-library"></div>
+    <div id="merchantLibrary" class="merchant-library">
+      <div id="usedMerchants" class="merchant-library"></div>
+      <details id="unusedMerchants" hidden><summary>Ikke brugt <span id="unusedMerchantCount" class="count"></span></summary>
+        <div id="unusedMerchantCards" class="merchant-library"></div>
+      </details>
+    </div>
   <p class="small muted merchant-library-note">Sletter du kun en banktekst, beholdes forhandleren på historiske posteringer. Sletter du hele forhandleren, fjernes forhandlernavnet også fra eksisterende posteringer.</p>
 </section>
 {% include 'savings.html' %}
