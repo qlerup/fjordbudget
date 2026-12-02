@@ -337,3 +337,11 @@
 @media(max-width:760px){.spending-review-panel{margin-top:12px}.spending-review-list li{align-items:flex-start}.spending-review-list li>b{font-size:14px}}
 
 .savings-deadline-picker{display:grid;grid-template-columns:minmax(5rem,1fr) minmax(7rem,2fr);gap:12px}
+
+.purchase-option{border-top:1px solid var(--line);padding:6px 0}
+.savings-form .purchase-switch{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;margin:0;position:relative;cursor:pointer}
+.purchase-switch .setting-switch{flex:none}
+.savings-form .purchase-switch input{position:absolute;width:1px;height:1px;padding:0;opacity:0}
+.purchase-switch input:checked+.setting-switch{background:var(--green)}
+.purchase-switch input:checked+.setting-switch:after{transform:translateX(18px)}
+.purchase-switch input:focus-visible+.setting-switch{outline:2px solid var(--green);outline-offset:3px}

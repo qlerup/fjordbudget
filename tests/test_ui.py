@@ -70,6 +70,25 @@ class UITests(unittest.TestCase):
         expect(self.page.locator('#appContent')).to_be_visible()
         expect(self.page.locator('.mode-switch')).to_be_visible()
 
+    def test_house_option_switches(self):
+        for width in (390, 1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.page.get_by_role('button',name='Opsparingsmål',exact=True).click()
+            self.page.locator('#newHouseGoal').click()
+            for key in ('insurance_cost','advisor_cost'):
+                switch=self.page.locator('#'+key+'Enabled')
+                label=switch.locator('..')
+                price=self.page.locator('#'+key)
+                expect(price).to_be_hidden()
+                label.click()
+                expect(switch).to_be_checked()
+                expect(price).to_be_visible()
+                track=label.locator('.setting-switch').bounding_box()
+                self.assertLessEqual(track['x']+track['width'],width)
+                switch.press('Space')
+                expect(price).to_be_hidden()
+            self.page.locator('#savingsDialog [data-close]').first.click()
+
     def test_savings_goals_create_edit_source_switch_and_delete(self):
         # Browser tests share a database; do not depend on an earlier test's goals.
         with connect(self.app.extensions['db_path']) as db:
