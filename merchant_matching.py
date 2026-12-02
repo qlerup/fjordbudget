@@ -95,6 +95,7 @@ class MerchantMatcher:
         anchors = defaultdict(lambda: defaultdict(lambda: {'rules': set(), 'manual_count': 0}))
         anchor_owners = defaultdict(set)
         names = {}
+        self.numbered_brand_owners = defaultdict(set)
 
         def remember_name(merchant):
             key = ''.join(_tokens(merchant))
@@ -111,6 +112,9 @@ class MerchantMatcher:
                 return
             anchor = tokens[0]
             owner = remember_name(merchant)
+            if re.fullmatch(r'[^\W\d_]{4,}\d+', anchor):
+                # A different assignment at one branch need not block the entire chain.
+                self.numbered_brand_owners[tokens[:2]].add(owner)
             if len(anchor) < 4 or not anchor.isalpha() or anchor in _GENERIC_ANCHORS:
                 return
             anchor_owners[anchor].add(owner)
@@ -210,6 +214,10 @@ class MerchantMatcher:
         if kind != 'purchase':
             return None
         anchor = words[0]
+        if anchor in self.names and re.fullmatch(r'[^\W\d_]{4,}\d+', anchor):
+            owners = self.numbered_brand_owners.get(words[:2], set()) | self.numbered_brand_owners.get((anchor,), set())
+            if not (owners - {anchor}):
+                return self.names[anchor]
         if anchor in self.anchors:
             return self.anchors[anchor]
 

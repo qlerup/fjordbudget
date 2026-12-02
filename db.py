@@ -226,6 +226,16 @@ def initialize(path):
             for source in ('demo', 'live'):
                 apply_learned_merchants(db, source)
             db.execute("INSERT INTO app_migrations VALUES ('merchant-brand-and-mobilepay-v3')")
+        if not db.execute("SELECT 1 FROM app_migrations WHERE name='numbered-merchant-brands'").fetchone():
+            from merchant_matching import load_merchant_matcher
+            matcher = load_merchant_matcher(db, 'live')
+            for row in db.execute("""SELECT t.id,t.description FROM transactions t JOIN accounts a ON a.id=t.account_id
+                                     WHERE a.source='live' AND t.amount<0 AND t.merchant_manual=0 AND t.merchant IS NULL""").fetchall():
+                name = matcher.match(row['description'])
+                if name:
+                    db.execute('UPDATE transactions SET merchant=?,merchant_community=? WHERE id=?',
+                               (name, int(matcher.last_community), row['id']))
+            db.execute("INSERT INTO app_migrations VALUES ('numbered-merchant-brands')")
 
 
 def category_list(db):
