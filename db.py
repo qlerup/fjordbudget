@@ -161,6 +161,15 @@ def initialize(path):
             db.execute('ALTER TABLE transactions ADD COLUMN merchant_manual INTEGER NOT NULL DEFAULT 0')
         if 'merchant_community' not in transaction_columns:
             db.execute('ALTER TABLE transactions ADD COLUMN merchant_community INTEGER NOT NULL DEFAULT 0')
+        purchase_columns = {row[1] for row in db.execute('PRAGMA table_info(house_purchase_costs)')}
+        if 'pledge_cost' not in purchase_columns:
+            db.execute('ALTER TABLE house_purchase_costs ADD COLUMN pledge_cost INTEGER NOT NULL DEFAULT 0')
+            db.execute("""UPDATE house_purchase_costs SET pledge_cost=182500+
+                          (MIN(house_price-down_payment,(house_price*80+50)/100)+40)/80
+                          WHERE MIN(house_price-down_payment,(house_price*80+50)/100)>0""")
+            db.execute("""UPDATE savings_goals SET target_amount=target_amount+
+                          (SELECT pledge_cost FROM house_purchase_costs WHERE goal_id=savings_goals.id)
+                          WHERE id IN (SELECT goal_id FROM house_purchase_costs)""")
         goal_columns = {row[1] for row in db.execute('PRAGMA table_info(savings_goals)')}
         if 'goal_type' not in goal_columns:
             db.execute("ALTER TABLE savings_goals ADD COLUMN goal_type TEXT NOT NULL DEFAULT 'standard' CHECK(goal_type IN ('standard','house'))")

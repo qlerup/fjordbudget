@@ -168,7 +168,7 @@ function displayPurchaseAmount(cents){
 function updatePurchaseTotal(){
   const amounts=purchaseFields.map(field=>Math.round(Number(purchaseValue(field))*100));
   if(!amounts.every(Number.isSafeInteger)){
-    for(const id of ['mortgageTotal','bankLoanTotal','deedTotal'])$(id).textContent='–';
+    for(const id of ['mortgageTotal','bankLoanTotal','deedTotal','pledgeTotal'])$(id).textContent='–';
     $('down_payment').placeholder='0';
     $('savingsAmount').value='';
     return;
@@ -185,7 +185,9 @@ function updatePurchaseTotal(){
   $('bankLoanTotal').textContent=borrowed<0n?'–':money(Number(borrowed-mortgage),currency,2);
   const deed=fee+(price*rate+5000n)/10000n;
   $('deedTotal').textContent=money(Number(deed),$('currency').value,2);
-  $('savingsAmount').value=displayPurchaseAmount(Number(deposit+deed));
+  const pledge=mortgage>0n ? 182500n+(mortgage+40n)/80n : 0n;
+  $('pledgeTotal').textContent=borrowed<0n?'–':money(Number(pledge),currency,2);
+  $('savingsAmount').value=borrowed<0n?'':displayPurchaseAmount(Number(deposit+deed+pledge));
 }
 for(const field of purchaseFields)attachSavingsMoneyInput(field.id);
 $('housePurchaseFields').addEventListener('input',updatePurchaseTotal);
@@ -198,7 +200,7 @@ function openSavings(goal=null,goalType=goal?.goal_type || 'standard'){
   const house=goalType==='house';
   $('housePurchaseFields').disabled=$('housePurchaseFields').hidden=!house;
   $('savingsAmount').readOnly=house;
-  document.querySelector('label[for="savingsAmount"]').textContent=house?'Opsparingsmål (udbetaling + skøde)':'Hvor meget vil du spare op?';
+  document.querySelector('label[for="savingsAmount"]').textContent=house?'Opsparingsmål (udbetaling + skøde + pantebrev)':'Hvor meget vil du spare op?';
   if(house){
     $('savingsDialogTitle').textContent=goal?'Rediger huskøbsmål':'Tilføj mål til huskøb';
     $('savingsName').value='Opsparing til huskøb';

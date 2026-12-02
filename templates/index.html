@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/bank-guide.css?v=bank-guide-20261023">
   <script src="/static/bank-guide.js?v=bank-guide-20261023" defer></script>
   <script src="/static/app.js?v=bank-guide-20261023" defer></script>
-  <script src="/static/savings.js?v=house-goal-3" defer></script>
+  <script src="/static/savings.js?v=house-goal-4" defer></script>
   <script src="/static/merchants.js?v=category-merchant-choice-20261007" defer></script>
   <script src="/static/community.js?v=community-20261023" defer></script>
   <link rel="stylesheet" href="/static/community.css?v=community-20261023">
@@ -160,6 +160,7 @@
       {% endif %}
       {% endfor %}
       <p>Skøde i alt <strong id="deedTotal" aria-live="polite"></strong></p>
+      <p>Pantebrev i alt <strong id="pledgeTotal" aria-live="polite"></strong><br><small>1.825 kr. + 1,25 % af realkreditlånet.</small></p>
     </fieldset>
     <label for="savingsName">Hvad sparer du op til?</label><input id="savingsName" name="name" maxlength="80" required placeholder="Fx sommerferie, bil eller bolig">
     <label for="savingsAmount">Hvor meget vil du spare op?</label><input id="savingsAmount" name="target_amount" type="text" maxlength="24" pattern="[0-9]{1,3}(\.[0-9]{3})*(,[0-9]{1,2})?" title="Skriv et beløb med komma som decimaltegn, fx 100.000,50" placeholder="Fx 100.000" required inputmode="decimal">

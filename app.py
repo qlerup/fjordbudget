@@ -468,8 +468,10 @@ def create_app(config=None):
                 deed = fee + (price * rate + 5000) // 10000
                 if price <= 0 or not 0 <= deposit <= price or deed < 0:
                     raise ValueError('Husets pris skal være positiv. Udbetalingen skal ligge mellem 0 og husets pris, og skødeudgiften skal være mindst 0.')
-                purchase = (price, deposit, fee, rate, deed)
-                amount = deposit + deed
+                mortgage = min(price - deposit, (price * 80 + 50) // 100)
+                pledge = 182500 + (mortgage + 40) // 80 if mortgage else 0
+                purchase = (price, deposit, fee, rate, deed, pledge)
+                amount = deposit + deed + pledge
                 if amount > 10**14:
                     raise ValueError('Målbeløbet er for stort.')
             else:
@@ -554,12 +556,12 @@ def create_app(config=None):
                     stored_type = db.execute('SELECT goal_type FROM savings_goals WHERE id=?', (goal_id,)).fetchone()[0]
                     if stored_type != 'house':
                         raise ValueError('Købsoplysninger kan kun bruges på huskøbsmål.')
-                    db.execute('''INSERT INTO house_purchase_costs(goal_id,house_price,down_payment,deed_fee,deed_rate,deed_cost)
-                                  VALUES (?,?,?,?,?,?) ON CONFLICT(goal_id) DO UPDATE SET
+                    db.execute('''INSERT INTO house_purchase_costs(goal_id,house_price,down_payment,deed_fee,deed_rate,deed_cost,pledge_cost)
+                                  VALUES (?,?,?,?,?,?,?) ON CONFLICT(goal_id) DO UPDATE SET
                                   house_price=excluded.house_price,down_payment=excluded.down_payment,
-                                  deed_fee=excluded.deed_fee,deed_rate=excluded.deed_rate,deed_cost=excluded.deed_cost''',
+                                  deed_fee=excluded.deed_fee,deed_rate=excluded.deed_rate,deed_cost=excluded.deed_cost,pledge_cost=excluded.pledge_cost''',
                                (goal_id, *purchase))
-                elif db.execute('SELECT 1 FROM house_purchase_costs WHERE goal_id=? AND down_payment+deed_cost!=?',
+                elif db.execute('SELECT 1 FROM house_purchase_costs WHERE goal_id=? AND down_payment+deed_cost+pledge_cost!=?',
                                 (goal_id, amount)).fetchone():
                     raise ValueError('Rediger udbetaling og skøde for at ændre målbeløbet.')
             if request.method != 'DELETE' and (request.method == 'POST' or has_account_selection):
