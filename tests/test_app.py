@@ -60,6 +60,18 @@ class AppTests(unittest.TestCase):
             self.assertEqual(response.status_code,200)
         return items
 
+    def test_numeric_remittance_uses_counterparty_without_changing_fallback_id(self):
+        item = dict(status='BOOK', booking_date='2026-01-03', credit_debit_indicator='DBIT',
+                    transaction_amount={'amount':'12.00','currency':'DKK'},
+                    remittance_information=['123456789'])
+        plain = normalize_transactions([item])[0]
+        debit = normalize_transactions([{**item,'creditor':{'name':'Testbutik'}}])[0]
+        self.assertEqual((plain[2], debit[2], debit[0]), ('123456789','Testbutik',plain[0]))
+        credit = {**item,'credit_debit_indicator':'CRDT','debtor':{'name':'Testafsender'}}
+        self.assertEqual(normalize_transactions([credit])[0][2], 'Testafsender')
+        credit['remittance_information'] = ['Beskrivende tekst']
+        self.assertEqual(normalize_transactions([credit])[0][2], 'Beskrivende tekst')
+
     def test_demo_and_real_are_separate_and_transfers_do_not_inflate_totals(self):
         demo=self.client.get('/api/dashboard?source=demo').json
         live=self.client.get('/api/dashboard?source=live').json

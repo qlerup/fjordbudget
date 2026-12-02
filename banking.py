@@ -130,6 +130,12 @@ def normalize_transactions(items):
             fingerprint = hashlib.sha256(json.dumps([booked, amount, currency, description], ensure_ascii=False).encode()).hexdigest()
             counts[fingerprint] += 1
             external = f'fallback:{fingerprint}:{counts[fingerprint]}'
+        # Keep the original text in the fallback fingerprint for repeat imports.
+        # Some banks send a numeric payment reference and the actual name separately.
+        party_name = party.get('name')
+        if (remittance.strip().isdigit() and isinstance(party_name, str)
+                and any(char.isalpha() for char in party_name)):
+            description = party_name.strip()[:1000]
         result.append((external, booked, description, amount, currency, categorize(description, amount)))
     return result
 
