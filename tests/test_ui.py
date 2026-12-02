@@ -647,6 +647,9 @@ class UITests(unittest.TestCase):
         expect(card).not_to_contain_text(' · Fast udgift')
         expect(card.locator('[data-delete-merchant-rule]')).to_have_count(1)
 
+        expect(card.locator('[data-delete-merchant-rule]')).to_be_hidden()
+        card.locator('details.merchant-rules summary').click()
+        expect(card.locator('[data-delete-merchant-rule]')).to_be_visible()
         card.locator('[data-delete-merchant-rule]').click()
         expect(self.page.locator('#merchantDeleteDialog')).to_be_visible()
         expect(self.page.locator('#merchantDeleteText')).to_contain_text('beholder deres forhandler')

@@ -257,14 +257,22 @@ async function loadMerchantLibrary(){
   };
   server.onchange();
   $('merchantLibraryCount').textContent=result.items.length;
+  const library=$('merchantLibrary');
+  const expanded=new Set(library.dataset.source===source
+    ? Array.from(library.querySelectorAll('details.merchant-rules[open]'),el=>el.closest('article').dataset.libraryMerchant)
+    : []);
+  library.dataset.source=source;
   function merchantCard(item){
     const totals=Object.entries(item.spent || {}).sort(([a],[b])=>a.localeCompare(b));
     const spent=totals.length?totals.map(([currency,total])=>money(total,currency,2)).join(' + '):money(0);
-    const rules=item.rules.length?item.rules.map(rule=>{
+    const rules=item.rules.map(rule=>{
       const normalized=rule.bank_text===rule.title?'':`<small>Gemt mønster: ${esc(rule.title)}</small>`;
       return `<div class="merchant-rule-row"><div><strong>${esc(rule.bank_text)}</strong>${normalized}</div><button type="button" class="text-button merchant-rule-delete" data-delete-merchant-rule="${esc(rule.title)}" data-rule-merchant="${esc(item.name)}" aria-label="Slet banktekst ${esc(rule.bank_text)}">Slet banktekst</button></div>`;
-    }).join(''):'<p class="small muted merchant-no-rules">Ingen gemte banktekster. Forhandleren findes kun på eksisterende posteringer.</p>';
-    return `<article class="merchant-library-card" data-library-merchant="${esc(item.name)}"><div class="merchant-library-head"><div><h3>${esc(item.name)}</h3><p>Brugt i alt <strong>${esc(spent)}</strong></p><p>${item.transactions} ${item.transactions===1?'postering':'posteringer'} · ${item.rule_count} ${item.rule_count===1?'gemt banktekst':'gemte banktekster'}${item.adjustable===false?' · Fast udgift':''}</p></div><div class="merchant-library-actions"><label class="merchant-fixed-toggle"><input type="checkbox" data-merchant-fixed="${esc(item.name)}" ${item.adjustable===false?'checked':''}><span>Fast udgift</span></label><button type="button" ${!item.transactions && !item.rules.length?'hidden':''} class="button quiet merchant-delete-button" data-delete-library-merchant="${esc(item.name)}">Slet forhandler</button></div></div><div class="merchant-rules">${item.shared_rules?.length?'<p class="small muted">'+item.shared_rules.length+' fælles banktekster</p>':''}${item.shared_rules?.length && !item.rules.length?'':rules}</div></article>`;
+    }).join('');
+    const shared=item.shared_rules || [];
+    const count=item.rules.length+shared.length;
+    const bankTexts=count?`<details class="merchant-rules" ${expanded.has(item.name)?'open':''}><summary>Banktekster (${count})</summary>${rules}${shared.length?`<p class="small muted">Fælles banktekster</p><ul>${shared.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>`:''}</details>`:'';
+    return `<article class="merchant-library-card" data-library-merchant="${esc(item.name)}"><div class="merchant-library-head"><div><h3>${esc(item.name)}</h3><p>Brugt i alt <strong>${esc(spent)}</strong></p><p>${item.transactions} ${item.transactions===1?'postering':'posteringer'} · ${item.rule_count} ${item.rule_count===1?'gemt banktekst':'gemte banktekster'}${item.adjustable===false?' · Fast udgift':''}</p></div><div class="merchant-library-actions"><label class="merchant-fixed-toggle"><input type="checkbox" data-merchant-fixed="${esc(item.name)}" ${item.adjustable===false?'checked':''}><span>Fast udgift</span></label><button type="button" ${!item.transactions && !item.rules.length?'hidden':''} class="button quiet merchant-delete-button" data-delete-library-merchant="${esc(item.name)}">Slet forhandler</button></div></div>${bankTexts}</article>`;
   }
   $('unusedMerchantCards').innerHTML=result.items.filter(item=>item.transactions===0).map(merchantCard).join('');
   $('usedMerchants').innerHTML=result.items.length?result.items.filter(item=>item.transactions>0).map(merchantCard).join(''):'<div class="empty-state"><svg><use href="#icon-store"/></svg><h3>Ingen forhandlere endnu</h3><p>Når du tilknytter forhandlere til posteringer, vises de her.</p></div>';
