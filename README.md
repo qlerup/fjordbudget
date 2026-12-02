@@ -105,8 +105,8 @@ To use a different server, set both `COMMUNITY_SERVER_URL=https://your-server` a
 Each owner explicitly enables sharing in **Indstillinger**, with an explanation and
 preview of eligible saved bank-text → merchant pairs. Sharing is off by default.
 Only bank text and merchant name are contributed; balances, amounts, dates, accounts
-and categories stay private. Conservative filtering excludes transfers and risky
-texts, but is not a guarantee of anonymization. Review the preview before enabling.
+and categories stay private. Every saved live merchant rule is eligible, including transfers and references.
+Owners confirm the expanded scope before their installation uploads under these terms. Review the preview before enabling.
 
 Participants can download approved rules while opted in. Their apps only need an
 outbound HTTPS connection; no public app address, inbound ports or port forwarding

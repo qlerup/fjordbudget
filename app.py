@@ -23,7 +23,7 @@ from merchant_matching import apply_learned_merchants
 from db import CATEGORIES, COLORS, CURRENCIES, PERMANENT_SAVINGS_SKIP_MONTH, cents, connect, initialize, transaction_title, transaction_rule_title, category_list, budget_category_list
 from hub_auth import register_hub_auth
 from insights import build_insights, last_month_spending
-from community import register_community
+from community import community_lookup, register_community
 
 
 def merchant_key(value):
@@ -179,6 +179,8 @@ def create_app(config=None):
                 current['uses'] += uses
                 if uses > current['_best']:
                     current['name'], current['_best'] = row['merchant'], uses
+        for name in set(community_lookup(db, source).values()):
+            merged.setdefault(merchant_key(name), {'name': name, 'uses': 0, '_best': 0})
         items = [{'name': item['name'], 'uses': item['uses'],
                   'adjustable': preferences.get(key, True)}
                  for key, item in merged.items()]
@@ -219,6 +221,8 @@ def create_app(config=None):
                 'bank_text': examples.get(row['title'], row['title']),
             })
 
+        for text, name in community_lookup(db, source).items():
+            ensure(name).setdefault('shared_rules', []).append(text)
         result = []
         for item in grouped.values():
             item.pop('_best', None)
@@ -227,6 +231,25 @@ def create_app(config=None):
             result.append(item)
         return sorted(result, key=lambda item: item['name'].casefold())
 
+    @app.post('/api/merchant-library/merge')
+    def merge_community_merchant():
+        data=request.get_json(silent=True) or {}
+        server,local=data.get('server'),data.get('local')
+        if not isinstance(server,str) or not isinstance(local,str):
+            raise ValueError('Vælg to forhandlere.')
+        with connect(db_path) as db:
+            db.execute('BEGIN IMMEDIATE')
+            if not community_lookup(db,'live') or not db.execute('SELECT 1 FROM community_rules WHERE merchant=?',(server,)).fetchone():
+                raise ValueError('Fællesforhandleren findes ikke længere.')
+            if not db.execute("""SELECT 1 FROM merchant_rules WHERE source='live' AND merchant=?
+                UNION ALL SELECT 1 FROM transactions t JOIN accounts a ON a.id=t.account_id
+                WHERE a.source='live' AND t.merchant=? AND t.merchant_community=0 LIMIT 1""",(local,local)).fetchone():
+                raise ValueError('Den lokale forhandler findes ikke længere.')
+            db.execute("""INSERT INTO community_merchant_alias VALUES (?,?) ON CONFLICT(server_name)
+                          DO UPDATE SET local_name=excluded.local_name""",(server,local))
+            apply_learned_merchants(db,'live')
+        return jsonify(ok=True)
+
     @app.route('/api/merchant-library', methods=['GET', 'PATCH', 'DELETE'])
     def merchant_library():
         source = request.args.get('source', 'demo')
@@ -234,7 +257,17 @@ def create_app(config=None):
             raise ValueError('Ugyldig datakilde.')
         if request.method == 'GET':
             with connect(db_path) as db:
-                return jsonify(items=merchant_library_items(db, source))
+                items=merchant_library_items(db, source)
+                linked_names={}
+                server_names=[]
+                local_names=[]
+                if source=='live' and community_lookup(db, source):
+                    linked_names=dict(db.execute('SELECT server_name,local_name FROM community_merchant_alias'))
+                    server_names=[row[0] for row in db.execute('SELECT DISTINCT merchant FROM community_rules ORDER BY merchant')]
+                    local_names=[row[0] for row in db.execute("""SELECT merchant FROM merchant_rules WHERE source='live'
+                        UNION SELECT t.merchant FROM transactions t JOIN accounts a ON a.id=t.account_id
+                        WHERE a.source='live' AND t.merchant IS NOT NULL AND t.merchant_community=0 ORDER BY 1""")]
+                return jsonify(items=items,server_names=server_names,local_names=local_names,linked_names=linked_names)
 
         body = request.get_json(silent=True)
         merchant = body.get('merchant') if isinstance(body, dict) else None

@@ -10,8 +10,8 @@
   <script src="/static/bank-guide.js?v=bank-guide-20261023" defer></script>
   <script src="/static/app.js?v=bank-guide-20261023" defer></script>
   <script src="/static/savings.js?v=house-goal-7" defer></script>
-  <script src="/static/merchants.js?v=alphabetical" defer></script>
-  <script src="/static/community.js?v=community-20261023" defer></script>
+  <script src="/static/merchants.js?v=community-merge" defer></script>
+  <script src="/static/community.js?v=all-saved" defer></script>
   <link rel="stylesheet" href="/static/community.css?v=community-20261023">
 <link rel="apple-touch-icon" href="/static/logos/icon-180.png?v=brand-budget-green-20261005"><meta name="theme-color" content="#28533f"><link rel="manifest" href="/static/site.webmanifest"><link rel="stylesheet" href="/static/hub-session.css?v=email-update1"><script defer src="/static/hub-session.js?v=email-update1"></script>
 </head>
@@ -100,7 +100,13 @@
 <section class="panel merchant-library-panel" data-section="merchants" hidden>
   <div class="section-heading"><div><h2>Dine forhandlere <span class="count" id="merchantLibraryCount">0</span></h2><p>Administrer forhandlere, banktekster og hvilke udgifter der må indgå i besparelsesforslag.</p></div></div>
   <div id="merchantLibraryError" class="error-box" role="alert" hidden></div>
-  <div id="merchantLibrary" class="merchant-library"></div>
+  <form id="communityMergeForm" hidden>
+      <fieldset class="savings-account-filter"><legend>Flet en fælles forhandler med din egen</legend>
+      <label>Fra fællesserveren <select id="mergeServer" required></select></label>
+      <label>Brug lokalt navn <select id="mergeLocal" required></select></label>
+      <button type="submit" class="button quiet">Flet forhandlere</button></fieldset>
+    </form>
+    <div id="merchantLibrary" class="merchant-library"></div>
   <p class="small muted merchant-library-note">Sletter du kun en banktekst, beholdes forhandleren på historiske posteringer. Sletter du hele forhandleren, fjernes forhandlernavnet også fra eksisterende posteringer.</p>
 </section>
 {% include 'savings.html' %}

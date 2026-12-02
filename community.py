@@ -26,17 +26,8 @@ class SharingStopped(CommunityError):
 
 def shareable_rules(db):
     items, excluded = [], 0
-    confirmed={(row['title'],row['merchant']) for row in db.execute('''
-        SELECT DISTINCT transaction_title(t.description) title,t.merchant
-        FROM transactions t JOIN accounts a ON a.id=t.account_id
-        WHERE a.source='live' AND t.amount<0 AND t.category NOT IN ('Indkomst','Overførsler')
-        AND t.merchant_manual=1 AND t.merchant IS NOT NULL''')}
     for row in db.execute("SELECT title,merchant FROM merchant_rules WHERE source='live' ORDER BY title"):
-        # The remembered purchase rule must be backed by an actual outgoing card
-        # purchase, not a transfer, salary, demo transaction or inferred label.
         try:
-            if (row['title'],row['merchant']) not in confirmed:
-                raise ValueError('Ikke et bekræftet kortkøb.')
             text,name = safe_pair(row['title'],row['merchant'])
         except ValueError:
             excluded += 1
@@ -51,7 +42,7 @@ def community_lookup(db, source):
     setting = db.execute('SELECT enabled FROM community_settings WHERE id=1').fetchone()
     if not setting or not setting['enabled']:
         return {}
-    return {row['bank_key']:row['merchant'] for row in db.execute('SELECT bank_key,merchant FROM community_rules')}
+    return {row['bank_key']:row['merchant'] for row in db.execute('SELECT r.bank_key,COALESCE(a.local_name,r.merchant) merchant FROM community_rules r LEFT JOIN community_merchant_alias a ON a.server_name=r.merchant')}
 
 
 class CommunitySync:
@@ -85,7 +76,8 @@ class CommunitySync:
                 eligible=len(items),excluded=excluded,cached=db.execute('SELECT count(*) FROM community_rules').fetchone()[0],
                 shared=db.execute('SELECT count(*) FROM community_sent').fetchone()[0],
                 upload_remaining=upload_remaining,awaiting_review=sum(item['status']=='pending' for item in sent.values()),
-                preview=[{'bank_text':item['bank_text'],'merchant':item['merchant']} for item in items[:100]],
+                needs_consent=bool(row['enabled'] and row['consent_version']!=CONSENT_VERSION),
+                preview=[{'bank_text':item['bank_text'],'merchant':item['merchant']} for item in items],
                 consent_version=CONSENT_VERSION)
         return row
 
@@ -162,6 +154,8 @@ class CommunitySync:
                     with connect(self.path) as db:
                         db.execute('UPDATE community_settings SET revoke_pending=0,error=NULL WHERE id=1')
                 return True
+            if setting['consent_version'] != CONSENT_VERSION:
+                return True
             if not self.enrolled:
                 self.call('POST','/v1/enroll',token,{'client_id':setting['client_id'],'consent_version':CONSENT_VERSION})
                 self.enrolled=True
@@ -227,6 +221,9 @@ class CommunitySync:
                         db.execute('UPDATE community_sent SET status=? WHERE title=?',(decision['status'],old['title']))
                         if canonical and decision['status']=='merged':
                             _,canonical=safe_pair(old['bank_text'],canonical)
+                            alias=db.execute('SELECT local_name FROM community_merchant_alias WHERE server_name=?',(canonical,)).fetchone()
+                            if alias:
+                                canonical=alias['local_name']
                             current=db.execute("SELECT merchant FROM merchant_rules WHERE source='live' AND title=?",(old['title'],)).fetchone()
                             if current and current['merchant']==old['local_merchant']:
                                 db.execute("UPDATE merchant_rules SET merchant=? WHERE source='live' AND title=?",(canonical,old['title']))

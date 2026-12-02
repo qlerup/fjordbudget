@@ -48,7 +48,7 @@ class CommunityClientTests(unittest.TestCase):
                 db.execute("INSERT OR REPLACE INTO merchant_rules VALUES ('live',?,?)", (text.casefold(), merchant))
             return row.lastrowid
 
-    def test_sharing_defaults_off_and_filters_unconfirmed_or_private_texts(self):
+    def test_sharing_defaults_off_and_only_sends_saved_rules(self):
         self.seed()
         self.seed('POS INFERRED SHOP', manual=False)
         self.seed('POS FORGOTTEN SHOP', remember=False)
@@ -56,13 +56,32 @@ class CommunityClientTests(unittest.TestCase):
         self.seed('POS 1234567890 Private')
         self.seed('POS TRANSFER SHOP', category='Overførsler')
         self.assertFalse(self.sync.status()['enabled'])
-        self.assertEqual(self.sync.status()['eligible'], 1)
+        self.assertEqual(self.sync.status()['eligible'], 5)
         self.assertTrue(self.sync.sync_once())
         self.assertEqual(self.calls, [])
         self.sync.configure(True, CONSENT_VERSION)
         self.assertTrue(self.sync.sync_once())
         items = next(payload['items'] for _, endpoint, payload in self.calls if endpoint == '/v1/contributions')
-        self.assertEqual(items, [{'bank_text': 'pos example shop', 'merchant': 'Local shop'}])
+        self.assertEqual({i['bank_text'] for i in items}, {'pos example shop','pos inferred shop',
+                         'mobilepay private person','pos 1234567890 private','pos transfer shop'})
+
+    def test_server_merchant_visible_and_merge_uses_local_name(self):
+        self.seed('LOCAL SHOP', 'Local spelling')
+        self.sync.configure(True, CONSENT_VERSION)
+        with connect(self.path) as db:
+            db.execute("INSERT INTO community_rules VALUES ('shared text','Shared spelling',1)")
+        client=self.app.test_client()
+        import re
+        token=re.search(r'name="csrf-token" content="([^"]+)"',client.get('/').text)[1]
+        url='/api/merchant-library?source=live'
+        self.assertIn('Shared spelling',[i['name'] for i in client.get(url).json['items']])
+        r=client.post('/api/merchant-library/merge',headers={'X-CSRF-Token':token},
+                      json={'server':'Shared spelling','local':'Local spelling'})
+        self.assertEqual(r.status_code,200)
+        items=client.get(url).json['items']
+        self.assertEqual([(i['name'],i['shared_rules']) for i in items if i.get('shared_rules')],
+                         [('Local spelling',['shared text'])])
+        self.assertEqual(self.sync.status()['eligible'],1)
 
     def test_initial_library_uploads_before_download_and_pending_names_are_preserved(self):
         for index in range(30):

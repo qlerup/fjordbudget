@@ -244,16 +244,45 @@ $('categoryMerchantForm').addEventListener('submit',async event=>{
 async function loadMerchantLibrary(){
   showError('merchantLibraryError','');
   const result=await api('/api/merchant-library?source='+encodeURIComponent(source));
+  const mergeForm=$('communityMergeForm');
+  mergeForm.hidden=source!=='live' || !result.server_names?.length || !result.local_names?.length;
+  function choices(id,names){
+    $(id).replaceChildren(new Option('Vælg forhandler',''),...(names||[]).map(name=>new Option(name,name)));
+  }
+  choices('mergeServer',result.server_names);
+  choices('mergeLocal',result.local_names);
+  const links=result.linked_names || {};
+  const suggested=(result.server_names || []).find(name=>!Object.hasOwn(links,name) &&
+    (result.local_names || []).some(local=>mergeNameKey(local)===mergeNameKey(name)));
+  if(suggested){
+    $('mergeServer').value=suggested;
+    $('mergeServer').dispatchEvent(new Event('change'));
+  }
   $('merchantLibraryCount').textContent=result.items.length;
   $('merchantLibrary').innerHTML=result.items.length?result.items.map(item=>{
     const rules=item.rules.length?item.rules.map(rule=>{
       const normalized=rule.bank_text===rule.title?'':`<small>Gemt mønster: ${esc(rule.title)}</small>`;
       return `<div class="merchant-rule-row"><div><strong>${esc(rule.bank_text)}</strong>${normalized}</div><button type="button" class="text-button merchant-rule-delete" data-delete-merchant-rule="${esc(rule.title)}" data-rule-merchant="${esc(item.name)}" aria-label="Slet banktekst ${esc(rule.bank_text)}">Slet banktekst</button></div>`;
     }).join(''):'<p class="small muted merchant-no-rules">Ingen gemte banktekster. Forhandleren findes kun på eksisterende posteringer.</p>';
-    return `<article class="merchant-library-card" data-library-merchant="${esc(item.name)}"><div class="merchant-library-head"><div><h3>${esc(item.name)}</h3><p>${item.transactions} ${item.transactions===1?'postering':'posteringer'} · ${item.rule_count} ${item.rule_count===1?'gemt banktekst':'gemte banktekster'}${item.adjustable===false?' · Fast udgift':''}</p></div><div class="merchant-library-actions"><label class="merchant-fixed-toggle"><input type="checkbox" data-merchant-fixed="${esc(item.name)}" ${item.adjustable===false?'checked':''}><span>Fast udgift</span></label><button type="button" class="button quiet merchant-delete-button" data-delete-library-merchant="${esc(item.name)}">Slet forhandler</button></div></div><div class="merchant-rules">${rules}</div></article>`;
+    return `<article class="merchant-library-card" data-library-merchant="${esc(item.name)}"><div class="merchant-library-head"><div><h3>${esc(item.name)}</h3><p>${item.transactions} ${item.transactions===1?'postering':'posteringer'} · ${item.rule_count} ${item.rule_count===1?'gemt banktekst':'gemte banktekster'}${item.adjustable===false?' · Fast udgift':''}</p></div><div class="merchant-library-actions"><label class="merchant-fixed-toggle"><input type="checkbox" data-merchant-fixed="${esc(item.name)}" ${item.adjustable===false?'checked':''}><span>Fast udgift</span></label><button type="button" ${!item.transactions && !item.rules.length?'hidden':''} class="button quiet merchant-delete-button" data-delete-library-merchant="${esc(item.name)}">Slet forhandler</button></div></div><div class="merchant-rules">${item.shared_rules?.length?'<p class="small muted">'+item.shared_rules.length+' fælles banktekster</p>':''}${item.shared_rules?.length && !item.rules.length?'':rules}</div></article>`;
   }).join(''):'<div class="empty-state"><svg><use href="#icon-store"/></svg><h3>Ingen forhandlere endnu</h3><p>Når du tilknytter forhandlere til posteringer, vises de her.</p></div>';
 }
 window.loadMerchantLibrary=loadMerchantLibrary;
+function mergeNameKey(name){return name.toLocaleLowerCase('da').replace(/[^\p{L}\p{N}]/gu,'');}
+$('mergeServer').addEventListener('change',()=>{
+
+  const same=Array.from($('mergeLocal').options).find(option=>mergeNameKey(option.value)===mergeNameKey($('mergeServer').value));
+  $('mergeLocal').value=same?.value || '';
+});
+$('communityMergeForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button=event.submitter;button.disabled=true;
+  try{
+    await api('/api/merchant-library/merge',{method:'POST',body:JSON.stringify({server:$('mergeServer').value,local:$('mergeLocal').value})});
+    merchantChoicesSource='';await loadMerchantLibrary();await refresh();toast('Forhandlerne er flettet lokalt');
+  }catch(error){showError('merchantLibraryError',error.message);}
+  finally{button.disabled=false;}
+});
 
 $('merchantLibrary').addEventListener('change',async event=>{
   const toggle=event.target.closest('[data-merchant-fixed]');if(!toggle)return;

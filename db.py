@@ -90,6 +90,8 @@ def initialize(path):
           last_sync TEXT, error TEXT, consent_version TEXT, resolution_cursor TEXT NOT NULL DEFAULT '');
         CREATE TABLE IF NOT EXISTS community_rules (
           bank_key TEXT PRIMARY KEY, merchant TEXT NOT NULL, revision INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS community_merchant_alias (
+          server_name TEXT PRIMARY KEY, local_name TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS community_sent (
           title TEXT PRIMARY KEY, bank_text TEXT NOT NULL,
           submitted_merchant TEXT NOT NULL, local_merchant TEXT NOT NULL,

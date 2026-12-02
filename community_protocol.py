@@ -1,8 +1,7 @@
 """Versioned, conservative wire format shared by the app and standalone server."""
-import re
 import unicodedata
 
-CONSENT_VERSION = '2026-10-23'
+CONSENT_VERSION = '2026-12-02'
 
 
 def key(value):
@@ -14,25 +13,13 @@ def merchant_key(value):
 
 
 def safe_pair(bank_text, merchant):
-    """Reject risky texts instead of claiming arbitrary bank text is anonymous.
-
-    Only card-purchase descriptions are eligible. Transfer recipients, salary,
-    contact details, and long account/card/reference numbers are not published.
-    Short shop/terminal codes are retained: removing them could conflate shops.
-    """
+    """Validate the saved pair, allowing ordinary bank text without a card prefix."""
     if not isinstance(bank_text, str) or not isinstance(merchant, str):
         raise ValueError('Banktekst og forhandlernavn skal være tekst.')
-    for value, limit in ((bank_text, 200), (merchant, 100)):
-        if not 1 <= len(value.strip()) <= limit or any(unicodedata.category(c).startswith('C') for c in value):
-            raise ValueError('Ugyldig tekstlængde eller kontroltegn.')
-        compact = re.sub(r'[\s.()+/-]', '', value)
-        if ('@' in value or re.search(r'https?://', value, re.I)
-                or re.search(r'\d{6,}', compact)
-                or re.search(r'\b[A-Z]{2}\d{2}[A-Z0-9 ]{8,}', value, re.I)):
-            raise ValueError('Teksten kan indeholde personlige oplysninger eller referencer.')
     text = key(bank_text)
-    if not re.match(r'^(mcd|pos|kortkøb|kortkoeb|kortbetaling|dankort|visa|mastercard|debit)\b', text):
-        raise ValueError('Kun banktekster fra kortkøb deles. Overførsler og fritekster udelades.')
-    if not merchant_key(merchant) or not any(c.isalpha() for c in merchant):
-        raise ValueError('Vælg et forhandlernavn.')
-    return text, ' '.join(merchant.strip().split())
+    name = ' '.join(merchant.split())
+    if not 1 <= len(text) <= 1000 or not 1 <= len(name) <= 100:
+        raise ValueError('Ugyldig længde på banktekst eller forhandlernavn.')
+    if any(unicodedata.category(c).startswith('C') for c in text + name):
+        raise ValueError('Ugyldigt kontroltegn.')
+    return text, name
