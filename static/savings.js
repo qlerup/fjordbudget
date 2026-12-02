@@ -158,13 +158,38 @@ function updateSavingsAccountMode(){
     $('savingsAccountHint').textContent=accountLabel+' · '+balance+hiddenNote+'. Målet følger saldoen automatisk.';
   }
 }
+const purchaseFields=Array.from($('housePurchaseFields').querySelectorAll('input'));
+function purchaseValue(field){
+  return field.value.replaceAll('.','').replace(',','.') || '0';
+}
+function displayPurchaseAmount(cents){
+  return formatSavingsAmount((cents/100).toFixed(2).replace('.',','));
+}
+function updatePurchaseTotal(){
+  const amounts=purchaseFields.map(field=>Math.round(Number(purchaseValue(field))*100));
+  if(!amounts.every(Number.isSafeInteger)){
+    $('deedTotal').textContent='–';
+    $('savingsAmount').value='';
+    return;
+  }
+  const [price,deposit,fee,rate]=amounts.map(BigInt);
+  const deed=fee+(price*rate+5000n)/10000n;
+  $('deedTotal').textContent=money(Number(deed),$('currency').value,2);
+  $('savingsAmount').value=displayPurchaseAmount(Number(deposit+deed));
+}
+for(const field of purchaseFields)attachSavingsMoneyInput(field.id);
+$('housePurchaseFields').addEventListener('input',updatePurchaseTotal);
 function openSavings(goal=null,goalType=goal?.goal_type || 'standard'){
   $('savingsForm').reset();
   $('savingsForm').dataset.id=goal?.id || '';
   $('savingsForm').dataset.scope=savingsScope();
   $('savingsDialogTitle').textContent=goal?'Rediger opsparingsmål':'Nyt opsparingsmål';
   $('savingsForm').dataset.goalType=goalType;
-  if(goalType==='house'){
+  const house=goalType==='house';
+  $('housePurchaseFields').disabled=$('housePurchaseFields').hidden=!house;
+  $('savingsAmount').readOnly=house;
+  document.querySelector('label[for="savingsAmount"]').textContent=house?'Opsparingsmål (udbetaling + skøde)':'Hvor meget vil du spare op?';
+  if(house){
     $('savingsDialogTitle').textContent=goal?'Rediger huskøbsmål':'Tilføj mål til huskøb';
     $('savingsName').value='Opsparing til huskøb';
   }
@@ -188,8 +213,16 @@ function openSavings(goal=null,goalType=goal?.goal_type || 'standard'){
     $('savingsDeadline').value=goal.deadline;
     $('savingsFeatured').checked=!!goal.featured;
   }
+  if(house){
+    for(const field of purchaseFields){
+      const defaults={deed_fee:185000,deed_rate:60};
+      const amount=goal?.[field.name] ?? defaults[field.name];
+      if(amount!=null)field.value=displayPurchaseAmount(amount);
+    }
+    updatePurchaseTotal();
+  }
   updateSavingsAccountMode();
-  showError('savingsFormError','');$('savingsDialog').showModal();$('savingsName').focus();
+  showError('savingsFormError','');$('savingsDialog').showModal();$(house?'house_price':'savingsName').focus();
 }
 $('savingsPeriodForm').addEventListener('submit',async event=>{
   event.preventDefault();
@@ -242,6 +275,9 @@ $('savingsForm').addEventListener('submit',async event=>{
   try{
     const values=Object.fromEntries(new FormData(form));
     values.goal_type=form.dataset.goalType;
+    if(values.goal_type==='house'){
+      for(const field of purchaseFields)values[field.name]=purchaseValue(field);
+    }
     values.target_amount=values.target_amount.replaceAll('.','').replace(',','.');
     values.saved_amount=(values.saved_amount || '0').replaceAll('.','').replace(',','.');
     values.account_id=values.account_id || null;

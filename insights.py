@@ -445,10 +445,11 @@ def build_insights(db_path, source, currency, today=None, period_start=None, per
                    else _profile(db, source, currency, today))
         goals = [dict(row) for row in db.execute(
             '''SELECT g.id,g.name,g.target_amount,g.saved_amount,substr(g.deadline,1,7) deadline,
-                      g.currency,g.featured,g.account_id,g.goal_type,
+                      g.currency,g.featured,g.account_id,g.goal_type,h.house_price,h.down_payment,h.deed_fee,h.deed_rate,h.deed_cost,
                       COALESCE(a.custom_name,a.name) account_name,a.bank account_bank,a.last4 account_last4,
                       a.balance account_balance,a.synced_at account_synced_at
                FROM savings_goals g
+               LEFT JOIN house_purchase_costs h ON h.goal_id=g.id
                LEFT JOIN accounts a ON a.id=g.account_id AND a.source=g.source AND a.currency=g.currency
                WHERE g.source=? AND g.currency=? ORDER BY g.featured DESC,g.deadline,g.id''',
             (source, currency))]

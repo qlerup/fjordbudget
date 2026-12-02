@@ -112,6 +112,9 @@ def initialize(path):
           deadline TEXT NOT NULL,
           featured INTEGER NOT NULL DEFAULT 0 CHECK(featured IN (0,1)),
           account_id TEXT REFERENCES accounts(id));
+        CREATE TABLE IF NOT EXISTS house_purchase_costs (
+          goal_id INTEGER PRIMARY KEY REFERENCES savings_goals(id) ON DELETE CASCADE,
+          house_price INTEGER NOT NULL, down_payment INTEGER NOT NULL, deed_fee INTEGER NOT NULL, deed_rate INTEGER NOT NULL, deed_cost INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS savings_goal_analysis_accounts (
           goal_id INTEGER NOT NULL REFERENCES savings_goals(id) ON DELETE CASCADE,
           account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,

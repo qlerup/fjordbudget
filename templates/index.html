@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/bank-guide.css?v=bank-guide-20261023">
   <script src="/static/bank-guide.js?v=bank-guide-20261023" defer></script>
   <script src="/static/app.js?v=bank-guide-20261023" defer></script>
-  <script src="/static/savings.js?v=house-goal-1" defer></script>
+  <script src="/static/savings.js?v=house-goal-2" defer></script>
   <script src="/static/merchants.js?v=category-merchant-choice-20261007" defer></script>
   <script src="/static/community.js?v=community-20261023" defer></script>
   <link rel="stylesheet" href="/static/community.css?v=community-20261023">
@@ -149,6 +149,13 @@
   <div class="dialog-header"><h2 id="savingsDialogTitle">Nyt opsparingsmål</h2><button type="button" class="icon-button" data-close="savingsDialog" aria-label="Luk"><svg><use href="#icon-close"/></svg></button></div>
   <p id="savingsContext" class="dialog-intro"></p>
   <form id="savingsForm" class="savings-form">
+    <fieldset id="housePurchaseFields" class="savings-account-filter" hidden disabled>
+      <legend>Huskøb</legend>
+      {% for key, label in [('house_price','Husets pris'),('down_payment','Egenbetaling (udbetaling)'),('deed_fee','Skøde – fast beløb'),('deed_rate','Skøde – procent af husets pris')] %}
+      <label for="{{ key }}">{{ label }}</label><input id="{{ key }}" name="{{ key }}" inputmode="decimal" maxlength="24" pattern="[0-9]{1,3}(\.[0-9]{3})*(,[0-9]{1,2})?" placeholder="0" required>
+      {% endfor %}
+      <p>Skøde i alt <strong id="deedTotal" aria-live="polite"></strong></p>
+    </fieldset>
     <label for="savingsName">Hvad sparer du op til?</label><input id="savingsName" name="name" maxlength="80" required placeholder="Fx sommerferie, bil eller bolig">
     <label for="savingsAmount">Hvor meget vil du spare op?</label><input id="savingsAmount" name="target_amount" type="text" maxlength="24" pattern="[0-9]{1,3}(\.[0-9]{3})*(,[0-9]{1,2})?" title="Skriv et beløb med komma som decimaltegn, fx 100.000,50" placeholder="Fx 100.000" required inputmode="decimal">
     <label for="savingsAccount">Følg en konto (valgfrit)</label>

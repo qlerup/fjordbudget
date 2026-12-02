@@ -457,7 +457,23 @@ def create_app(config=None):
             goal_type = body.get('goal_type', 'standard')
             if goal_type not in ('standard', 'house'):
                 raise ValueError('Ugyldig måltype.')
-            amount = cents(body.get('target_amount'))
+            purchase = None
+            if any(key in body for key in ('house_price', 'down_payment', 'deed_fee', 'deed_rate')):
+                price = cents(body.get('house_price'))
+                deposit = cents(body.get('down_payment'))
+                fee = cents(body.get('deed_fee', 1850))
+                rate = cents(body.get('deed_rate', '0.6'))
+                if fee < 0 or not 0 <= rate <= 10000:
+                    raise ValueError('Skødets faste beløb skal være mindst 0, og procenten skal ligge mellem 0 og 100.')
+                deed = fee + (price * rate + 5000) // 10000
+                if price <= 0 or not 0 <= deposit <= price or deed < 0:
+                    raise ValueError('Husets pris skal være positiv. Udbetalingen skal ligge mellem 0 og husets pris, og skødeudgiften skal være mindst 0.')
+                purchase = (price, deposit, fee, rate, deed)
+                amount = deposit + deed
+                if amount > 10**14:
+                    raise ValueError('Målbeløbet er for stort.')
+            else:
+                amount = cents(body.get('target_amount'))
             saved_amount = cents(body.get('saved_amount', 0))
             account_id = body.get('account_id')
             if account_id in ('', None):
@@ -533,6 +549,19 @@ def create_app(config=None):
                     fallback = db.execute('SELECT id FROM savings_goals WHERE source=? AND currency=? ORDER BY deadline,id LIMIT 1', (source, currency)).fetchone()
                     if fallback:
                         db.execute('UPDATE savings_goals SET featured=1 WHERE id=?', (fallback['id'],))
+            if request.method != 'DELETE':
+                if purchase is not None:
+                    stored_type = db.execute('SELECT goal_type FROM savings_goals WHERE id=?', (goal_id,)).fetchone()[0]
+                    if stored_type != 'house':
+                        raise ValueError('Købsoplysninger kan kun bruges på huskøbsmål.')
+                    db.execute('''INSERT INTO house_purchase_costs(goal_id,house_price,down_payment,deed_fee,deed_rate,deed_cost)
+                                  VALUES (?,?,?,?,?,?) ON CONFLICT(goal_id) DO UPDATE SET
+                                  house_price=excluded.house_price,down_payment=excluded.down_payment,
+                                  deed_fee=excluded.deed_fee,deed_rate=excluded.deed_rate,deed_cost=excluded.deed_cost''',
+                               (goal_id, *purchase))
+                elif db.execute('SELECT 1 FROM house_purchase_costs WHERE goal_id=? AND down_payment+deed_cost!=?',
+                                (goal_id, amount)).fetchone():
+                    raise ValueError('Rediger udbetaling og skøde for at ændre målbeløbet.')
             if request.method != 'DELETE' and (request.method == 'POST' or has_account_selection):
                 db.execute('DELETE FROM savings_goal_analysis_accounts WHERE goal_id=?', (goal_id,))
                 db.executemany(
