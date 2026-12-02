@@ -108,7 +108,7 @@ async function loadSavings(){
   let scope;
   try{scope=savingsScope();}catch(error){showError('savingsError',error.message);return;}
   savingsLoadedScope='';savingsGoals=[];
-  $('newSavingsGoal').disabled=true;
+  $('newHouseGoal').disabled=$('newSavingsGoal').disabled=true;
   $('savingsList').innerHTML='<p class="muted">Henter opsparingsmål …</p>';
   showError('savingsError','');
   try{
@@ -144,7 +144,7 @@ async function loadSavings(){
       </article>`;
     }).join(''):'<div class="empty-state"><h3>Hvad drømmer du om?</h3><p>Opret dit første mål. FjordBudget beregner derefter, hvad det kræver pr. måned.</p></div>';
   }catch(error){if(generation===savingsGeneration){$('savingsList').innerHTML='';$('savingsProfile').innerHTML='';showError('savingsError',error.message);}}
-  finally{if(generation===savingsGeneration)$('newSavingsGoal').disabled=false;}
+  finally{if(generation===savingsGeneration)$('newHouseGoal').disabled=$('newSavingsGoal').disabled=false;}
 }
 function updateSavingsAccountMode(){
   const account=savingsAccounts.find(item=>item.id===$('savingsAccount').value);
@@ -158,11 +158,16 @@ function updateSavingsAccountMode(){
     $('savingsAccountHint').textContent=accountLabel+' · '+balance+hiddenNote+'. Målet følger saldoen automatisk.';
   }
 }
-function openSavings(goal=null){
+function openSavings(goal=null,goalType=goal?.goal_type || 'standard'){
   $('savingsForm').reset();
   $('savingsForm').dataset.id=goal?.id || '';
   $('savingsForm').dataset.scope=savingsScope();
   $('savingsDialogTitle').textContent=goal?'Rediger opsparingsmål':'Nyt opsparingsmål';
+  $('savingsForm').dataset.goalType=goalType;
+  if(goalType==='house'){
+    $('savingsDialogTitle').textContent=goal?'Rediger huskøbsmål':'Tilføj mål til huskøb';
+    $('savingsName').value='Opsparing til huskøb';
+  }
   $('savingsContext').textContent=(source==='demo'?'Demodata':'Mine bankdata')+' · '+$('currency').value;
   $('savingsAccount').innerHTML='<option value="">Ingen konto – brug manuelt beløb</option>'+savingsAccounts.map(account=>{
     const suffix=account.last4?' · •• '+esc(account.last4):'';
@@ -202,6 +207,7 @@ window.renderFeaturedGoal=function(goal){
   panel.innerHTML=`<div class="featured-goal-copy"><p class="eyebrow">DIT AKTIVE MÅL</p><h2>${esc(goal.name)}</h2><p>${esc(text)}</p><button type="button" class="text-button" data-view="savings">Se analyse og forslag <span>→</span></button></div>
     <div class="featured-goal-numbers"><span>${esc(money(goal.saved_amount,goal.currency,0))} af ${esc(money(goal.target_amount,goal.currency,0))}</span>${liveAccount}<div class="progress"><div class="progress-fill" style="width:${progress}%"></div></div><strong class="${tone}">${esc(label)}</strong>${a.months_analyzed && a.months_remaining>0?`<small>${esc(money(a.required_monthly,goal.currency,0))}/md. nødvendigt fra ${esc(monthName(a.first_saving_month))} · ${esc(money(a.average_available,goal.currency,0))}/md. historisk råderum</small>`:''}</div>`;
 };
+$('newHouseGoal').addEventListener('click',()=>openSavings(null,'house'));
 $('newSavingsGoal').addEventListener('click',()=>openSavings());
 $('savingsList').addEventListener('click',async event=>{
   const button=event.target.closest('[data-edit-savings],[data-delete-savings],[data-skip-suggestion],[data-restore-suggestion]');if(!button || savingsLoadedScope!==savingsScope())return;
@@ -235,6 +241,7 @@ $('savingsForm').addEventListener('submit',async event=>{
   event.preventDefault();const button=event.submitter, form=event.currentTarget;button.disabled=true;showError('savingsFormError','');
   try{
     const values=Object.fromEntries(new FormData(form));
+    values.goal_type=form.dataset.goalType;
     values.target_amount=values.target_amount.replaceAll('.','').replace(',','.');
     values.saved_amount=(values.saved_amount || '0').replaceAll('.','').replace(',','.');
     values.account_id=values.account_id || null;

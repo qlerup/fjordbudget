@@ -159,6 +159,8 @@ def initialize(path):
         if 'merchant_community' not in transaction_columns:
             db.execute('ALTER TABLE transactions ADD COLUMN merchant_community INTEGER NOT NULL DEFAULT 0')
         goal_columns = {row[1] for row in db.execute('PRAGMA table_info(savings_goals)')}
+        if 'goal_type' not in goal_columns:
+            db.execute("ALTER TABLE savings_goals ADD COLUMN goal_type TEXT NOT NULL DEFAULT 'standard' CHECK(goal_type IN ('standard','house'))")
         if 'saved_amount' not in goal_columns:
             db.execute('ALTER TABLE savings_goals ADD COLUMN saved_amount INTEGER NOT NULL DEFAULT 0')
         if 'featured' not in goal_columns:

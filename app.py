@@ -454,6 +454,9 @@ def create_app(config=None):
             name = body.get('name') if isinstance(body, dict) else None
             if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or any(ord(c)<32 for c in name):
                 raise ValueError('Navnet skal være på 1–80 tegn uden linjeskift.')
+            goal_type = body.get('goal_type', 'standard')
+            if goal_type not in ('standard', 'house'):
+                raise ValueError('Ugyldig måltype.')
             amount = cents(body.get('target_amount'))
             saved_amount = cents(body.get('saved_amount', 0))
             account_id = body.get('account_id')
@@ -512,9 +515,9 @@ def create_app(config=None):
                 make_featured = bool(featured or not existing or not has_featured)
                 if make_featured:
                     db.execute('UPDATE savings_goals SET featured=0 WHERE source=? AND currency=?', (source, currency))
-                goal_id = db.execute('''INSERT INTO savings_goals(source,currency,name,target_amount,saved_amount,deadline,featured,account_id)
-                                    VALUES (?,?,?,?,?,?,?,?)''',
-                                    (source, currency, name.strip(), amount, saved_amount, deadline, int(make_featured), account_id)).lastrowid
+                goal_id = db.execute('''INSERT INTO savings_goals(source,currency,name,target_amount,saved_amount,deadline,featured,account_id,goal_type)
+                                    VALUES (?,?,?,?,?,?,?,?,?)''',
+                                    (source, currency, name.strip(), amount, saved_amount, deadline, int(make_featured), account_id, goal_type)).lastrowid
             elif request.method == 'PUT':
                 if featured:
                     db.execute('UPDATE savings_goals SET featured=0 WHERE source=? AND currency=?', (source, currency))
