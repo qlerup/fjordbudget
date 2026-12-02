@@ -158,7 +158,7 @@ function updateSavingsAccountMode(){
     $('savingsAccountHint').textContent=accountLabel+' · '+balance+hiddenNote+'. Målet følger saldoen automatisk.';
   }
 }
-const purchaseFields=Array.from($('housePurchaseFields').querySelectorAll('input'));
+const purchaseFields=Array.from($('housePurchaseFields').querySelectorAll('input[name]'));
 function purchaseValue(field){
   return field.value.replaceAll('.','').replace(',','.') || '0';
 }
@@ -166,14 +166,18 @@ function displayPurchaseAmount(cents){
   return formatSavingsAmount((cents/100).toFixed(2).replace('.',','));
 }
 function updatePurchaseTotal(){
-  const amounts=purchaseFields.map(field=>Math.round(Number(purchaseValue(field))*100));
+  for(const key of ['insurance_cost','advisor_cost']){
+    const enabled=$(key+'Enabled').checked;
+    $(key).hidden=$(key).disabled=$(key+'Label').hidden=!enabled;
+  }
+  const amounts=purchaseFields.map(field=>field.disabled?0:Math.round(Number(purchaseValue(field))*100));
   if(!amounts.every(Number.isSafeInteger)){
-    for(const id of ['mortgageTotal','bankLoanTotal','deedTotal','pledgeTotal'])$(id).textContent='–';
+    for(const id of ['mortgageTotal','bankLoanTotal','deedTotal','mortgageFee','bankFee'])$(id).textContent='–';
     $('down_payment').placeholder='0';
     $('savingsAmount').value='';
     return;
   }
-  const [price,enteredDeposit,fee,rate]=amounts.map(BigInt);
+  const [price,enteredDeposit,fee,rate,insurance,advisor]=amounts.map(BigInt);
   const defaultDeposit=(price+10n)/20n;
   $('down_payment').placeholder=displayPurchaseAmount(Number(defaultDeposit));
   const deposit=$('down_payment').value ? enteredDeposit : defaultDeposit;
@@ -185,9 +189,11 @@ function updatePurchaseTotal(){
   $('bankLoanTotal').textContent=borrowed<0n?'–':money(Number(borrowed-mortgage),currency,2);
   const deed=fee+(price*rate+5000n)/10000n;
   $('deedTotal').textContent=money(Number(deed),$('currency').value,2);
-  const pledge=mortgage>0n ? 182500n+(mortgage+40n)/80n : 0n;
-  $('pledgeTotal').textContent=borrowed<0n?'–':money(Number(pledge),currency,2);
-  $('savingsAmount').value=borrowed<0n?'':displayPurchaseAmount(Number(deposit+deed+pledge));
+  const registration=loan=>loan>0n ? 182500n+(loan+40n)/80n : 0n;
+  const mortgageFee=registration(mortgage), bankFee=registration(borrowed-mortgage);
+  $('mortgageFee').textContent=borrowed<0n?'–':money(Number(mortgageFee),currency,2);
+  $('bankFee').textContent=borrowed<0n?'–':money(Number(bankFee),currency,2);
+  $('savingsAmount').value=borrowed<0n?'':displayPurchaseAmount(Number(deposit+deed+mortgageFee+bankFee+insurance+advisor));
 }
 for(const field of purchaseFields)attachSavingsMoneyInput(field.id);
 $('housePurchaseFields').addEventListener('input',updatePurchaseTotal);
@@ -200,7 +206,7 @@ function openSavings(goal=null,goalType=goal?.goal_type || 'standard'){
   const house=goalType==='house';
   $('housePurchaseFields').disabled=$('housePurchaseFields').hidden=!house;
   $('savingsAmount').readOnly=house;
-  document.querySelector('label[for="savingsAmount"]').textContent=house?'Opsparingsmål (udbetaling + skøde + pantebrev)':'Hvor meget vil du spare op?';
+  document.querySelector('label[for="savingsAmount"]').textContent=house?'Opsparingsmål (udbetaling, tinglysning og tilvalg)':'Hvor meget vil du spare op?';
   if(house){
     $('savingsDialogTitle').textContent=goal?'Rediger huskøbsmål':'Tilføj mål til huskøb';
     $('savingsName').value='Opsparing til huskøb';
@@ -217,15 +223,19 @@ function openSavings(goal=null,goalType=goal?.goal_type || 'standard'){
     const hidden=account.included?'':' · skjult i overblikket';
     return '<label class="checkbox-row savings-analysis-account"><input type="checkbox" name="analysis_account_ids" value="'+esc(account.id)+'"'+(selected.has(account.id)?' checked':'')+'><span>'+esc(account.name)+suffix+hidden+'</span></label>';
   }).join(''):'<p class="small muted">Der er ingen tilgængelige konti i denne datakilde og valuta. Du kan gemme målet og vælge konti senere.</p>';
+  $('deadlineYear').value=new Date().getFullYear();
   if(goal){
     $('savingsName').value=goal.name;
     $('savingsAmount').value=formatSavingsAmount((goal.target_amount/100).toFixed(2).replace('.',','));
     $('savingsSavedAmount').value=formatSavingsAmount(((goal.manual_saved_amount ?? goal.saved_amount)/100).toFixed(2).replace('.',','));
     $('savingsAccount').value=goal.account_id || '';
-    $('savingsDeadline').value=goal.deadline;
+    const [year,month]=goal.deadline.split('-');
+    $('deadlineYear').value=year;
+    $('deadlineMonth').value=month;
     $('savingsFeatured').checked=!!goal.featured;
   }
   if(house){
+    for(const key of ['insurance_cost','advisor_cost'])$(key+'Enabled').checked=goal?.[key]!=null;
     for(const field of purchaseFields){
       const defaults={deed_fee:185000,deed_rate:60};
       const amount=goal?.[field.name] ?? defaults[field.name];
@@ -287,9 +297,10 @@ $('savingsForm').addEventListener('submit',async event=>{
   event.preventDefault();const button=event.submitter, form=event.currentTarget;button.disabled=true;showError('savingsFormError','');
   try{
     const values=Object.fromEntries(new FormData(form));
+    values.deadline=$('deadlineYear').value.padStart(4,'0')+'-'+$('deadlineMonth').value;
     values.goal_type=form.dataset.goalType;
     if(values.goal_type==='house'){
-      for(const field of purchaseFields)values[field.name]=purchaseValue(field);
+      for(const field of purchaseFields)values[field.name]=field.disabled?null:purchaseValue(field);
       if(!$('down_payment').value)delete values.down_payment;
     }
     values.target_amount=values.target_amount.replaceAll('.','').replace(',','.');

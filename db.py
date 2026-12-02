@@ -170,6 +170,16 @@ def initialize(path):
             db.execute("""UPDATE savings_goals SET target_amount=target_amount+
                           (SELECT pledge_cost FROM house_purchase_costs WHERE goal_id=savings_goals.id)
                           WHERE id IN (SELECT goal_id FROM house_purchase_costs)""")
+        if 'insurance_cost' not in purchase_columns:
+            db.execute('ALTER TABLE house_purchase_costs ADD COLUMN insurance_cost INTEGER')
+            db.execute('ALTER TABLE house_purchase_costs ADD COLUMN advisor_cost INTEGER')
+            # Add the second registration fee only for goals with a bank loan.
+            bank = 'MAX(0, house_price-down_payment-(house_price*80+50)/100)'
+            db.execute(f"""UPDATE house_purchase_costs SET pledge_cost=pledge_cost+182500+({bank}+40)/80
+                           WHERE {bank}>0""")
+            db.execute("""UPDATE savings_goals SET target_amount=(
+                          SELECT down_payment+deed_cost+pledge_cost FROM house_purchase_costs WHERE goal_id=savings_goals.id)
+                          WHERE id IN (SELECT goal_id FROM house_purchase_costs)""")
         goal_columns = {row[1] for row in db.execute('PRAGMA table_info(savings_goals)')}
         if 'goal_type' not in goal_columns:
             db.execute("ALTER TABLE savings_goals ADD COLUMN goal_type TEXT NOT NULL DEFAULT 'standard' CHECK(goal_type IN ('standard','house'))")
