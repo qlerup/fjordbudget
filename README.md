@@ -98,7 +98,9 @@ Use “Spring over” to choose between excluding a merchant for the current cal
 FjordBudget connects to a separately operated FjordBudget Server. This repository
 contains the app and its client integration; the server implementation, deployment
 files and moderation UI are maintained privately outside this repository.
-Both app Compose files support `COMMUNITY_SERVER_URL=https://your-server` and
+New and existing installations automatically use the hosted server at
+`https://budgetserver.gleruphub.dk` and its bundled public transport key.
+To use a different server, set both `COMMUNITY_SERVER_URL=https://your-server` and
 `COMMUNITY_SERVER_PUBLIC_KEY` (the server's pinned public transport key).
 Each owner explicitly enables sharing in **Indstillinger**, with an explanation and
 preview of eligible saved bank-text → merchant pairs. Sharing is off by default.

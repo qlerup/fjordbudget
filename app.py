@@ -58,6 +58,9 @@ def create_app(config=None):
                       MAX_CONTENT_LENGTH=16384, TRUSTED_HOSTS=['localhost', '127.0.0.1'])
     if config:
         app.config.update(config)
+    if not app.config['COMMUNITY_SERVER_URL'] and not app.config['COMMUNITY_SERVER_PUBLIC_KEY']:
+        app.config.update(COMMUNITY_SERVER_URL='https://budgetserver.gleruphub.dk',
+                          COMMUNITY_SERVER_PUBLIC_KEY='QSVyM4TTQ4GiI5ItJ94pysoj8XoYudPXWRewIuchPVA=')
     data_dir = Path(app.config['DATA_DIR'])
     data_dir.mkdir(parents=True, exist_ok=True)
     app.secret_key = persistent_key(data_dir/'session.key', lambda: secrets.token_bytes(32))
