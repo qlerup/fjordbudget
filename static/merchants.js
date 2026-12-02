@@ -143,12 +143,14 @@ $('merchantForm').addEventListener('submit',async event=>{
     const existing=merchantChoice(merchant);
     const body={merchant,remember};
     if(merchant && !existing)body.adjustable=!$('merchantFixed').checked;
-    await api(`/api/transactions/${form.dataset.transaction}/merchant`,{
+    const result=await api(`/api/transactions/${form.dataset.transaction}/merchant`,{
       method:'PATCH',body:JSON.stringify(body),
     });
     $('merchantDialog').close();
     merchantChoicesSource='';
-    toast(merchant?`Forhandler gemt: ${merchant}`:'Forhandler fjernet');
+    const matches=result.updated-1;
+    const message=merchant?`Forhandler gemt: ${merchant}`:'Forhandler fjernet';
+    toast(matches>0?`${message} · ${matches} andre posteringer opdateret`:message);
     await refresh();
     if($('incompleteTransactionsDialog').open)await loadIncompleteTransactions();
     if(view==='savings')await loadSavings();

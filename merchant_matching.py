@@ -266,8 +266,7 @@ def apply_learned_merchants(db, source):
     for row in db.execute(
         '''SELECT t.id,t.description,t.merchant,t.merchant_community FROM transactions t
            JOIN accounts a ON a.id=t.account_id
-           WHERE a.source=? AND t.merchant_manual=0
-             AND (t.amount<0 OR lower(trim(t.description)) LIKE 'mobilepay%')''', (source,)):
+           WHERE a.source=? AND t.merchant_manual=0''', (source,)):
         merchant = matcher.match(row['description'])
         if ((merchant is not None and (row['merchant'] != merchant or row['merchant_community'] != int(matcher.last_community)))
                 or (merchant is None and row['merchant_community'])):

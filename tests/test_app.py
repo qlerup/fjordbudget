@@ -60,6 +60,29 @@ class AppTests(unittest.TestCase):
             self.assertEqual(response.status_code,200)
         return items
 
+    def test_saved_merchant_matches_before_after_and_next_import(self):
+        def booking(ref, day, direction='DBIT'):
+            return dict(status='BOOK', entry_reference=ref, booking_date=day,
+                        credit_debit_indicator=direction, transaction_amount={'amount':'42','currency':'DKK'},
+                        remittance_information=['BUTIK TEST MATCH'])
+        existing = [booking('older','2026-01-01','CRDT'), booking('selected','2026-02-01'),
+                    booking('later','2026-03-01'), booking('manual','2026-03-02')]
+        import_account(self.db, 'demo-daily', existing, [])
+        with connect(self.db) as db:
+            db.execute("UPDATE transactions SET merchant_manual=1,merchant='Mit valg' WHERE external_id='ref:manual'")
+            selected=db.execute("SELECT id FROM transactions WHERE external_id='ref:selected'").fetchone()[0]
+        response=self.client.patch(f'/api/transactions/{selected}/merchant', headers=self.headers,
+                                   json={'merchant':'Testbutik','remember':True})
+        self.assertEqual(response.status_code,200)
+        with connect(self.db) as db:
+            for ref in ('older','later'):
+                self.assertEqual(db.execute('SELECT merchant FROM transactions WHERE external_id=?',
+                                            ('ref:'+ref,)).fetchone()[0],'Testbutik')
+        import_account(self.db, 'demo-daily', [booking('future','2026-04-01')], [])
+        with connect(self.db) as db:
+            self.assertEqual(db.execute("SELECT merchant FROM transactions WHERE external_id='ref:future'").fetchone()[0],'Testbutik')
+            self.assertEqual(db.execute("SELECT merchant FROM transactions WHERE external_id='ref:manual'").fetchone()[0],'Mit valg')
+
     def test_numeric_remittance_uses_counterparty_without_changing_fallback_id(self):
         item = dict(status='BOOK', booking_date='2026-01-03', credit_debit_indicator='DBIT',
                     transaction_amount={'amount':'12.00','currency':'DKK'},
