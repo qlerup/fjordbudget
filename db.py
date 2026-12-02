@@ -236,6 +236,20 @@ def initialize(path):
                     db.execute('UPDATE transactions SET merchant=?,merchant_community=? WHERE id=?',
                                (name, int(matcher.last_community), row['id']))
             db.execute("INSERT INTO app_migrations VALUES ('grocery-merchant-formats-v2')")
+        if not db.execute("SELECT 1 FROM app_migrations WHERE name='paypal-spotify-v1'").fetchone():
+            from merchant_matching import load_merchant_matcher, _PAYPAL_SPOTIFY
+            for source in ('demo', 'live'):
+                matcher = load_merchant_matcher(db, source)
+                rows = db.execute("""SELECT t.id,t.description FROM transactions t JOIN accounts a ON a.id=t.account_id
+                                     WHERE a.source=? AND t.amount<0 AND t.merchant_manual=0 AND t.merchant IS NULL
+                                     AND lower(t.description) LIKE '%paypal%spotify%'""", (source,)).fetchall()
+                for row in rows:
+                    if _PAYPAL_SPOTIFY.fullmatch(row['description'].strip()):
+                        name = matcher.match(row['description'])
+                        if name:
+                            db.execute('UPDATE transactions SET merchant=?,merchant_community=? WHERE id=?',
+                                       (name, int(matcher.last_community), row['id']))
+            db.execute("INSERT INTO app_migrations VALUES ('paypal-spotify-v1')")
 
 
 def category_list(db):

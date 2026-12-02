@@ -23,3 +23,11 @@ class NumberedBrandTests(unittest.TestCase):
                                ('Betaling ved FOETEX Nord', None)]:
             with self.subTest(text=text):
                 self.assertEqual(matcher.match(text), expected)
+
+    def test_paypal_spotify_recipient_and_variable_reference(self):
+        matcher = MerchantMatcher([])
+        self.assertEqual(matcher.match('MCD 05649 PAYPAL *SPOTIFY*P3FF0A'), 'Spotify')
+        self.assertIsNone(matcher.match('MCD 05649 PAYPAL *OTHER*SPOTIFY'))
+        self.assertIsNone(matcher.match('PAYPAL *SPOTIFYSHOP*P3FF0A'))
+        matcher = MerchantMatcher([{'title': 'PAYPAL *SPOTIFY*ABC123', 'merchant': 'Musik'}])
+        self.assertEqual(matcher.match('MCD 00001 PAYPAL *Spotify*NEW123'), 'Musik')

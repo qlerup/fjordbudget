@@ -10,7 +10,7 @@ _CARD_PREFIXES = {'mcd', 'pos', 'kortkoeb', 'kortkøb', 'kortbetaling',
 _TRANSFER_PREFIXES = {'mobilepay', 'straksoverførsel', 'straksoverfoersel'}
 _GENERIC_ANCHORS = _CARD_PREFIXES | _TRANSFER_PREFIXES | {
     'betaling', 'betalt', 'overførsel', 'overfoersel', 'transfer',
-    'bank', 'butik', 'shop', 'store', 'online', 'restaurant',
+    'paypal', 'bank', 'butik', 'shop', 'store', 'online', 'restaurant',
     'cafe', 'køb', 'koeb', 'terminal', 'ref', 'nummer', 'fra', 'til',
 }
 
@@ -20,7 +20,13 @@ def _tokens(value):
     return re.findall(r'[^\W_]+', value, re.UNICODE)
 
 
+_PAYPAL_SPOTIFY = re.compile(
+    r'(?:mcd\s+\d+\s+)?paypal\s*\*\s*spotify\s*\*\s*[a-z0-9]+', re.I | re.ASCII)
+
+
 def _signature(value):
+    if _PAYPAL_SPOTIFY.fullmatch(str(value or '').strip()):
+        return ('paypal', ('spotify',))
     tokens = _tokens(value)
     if not tokens:
         return None
@@ -146,7 +152,7 @@ class MerchantMatcher:
             if not signature:
                 continue
             kind, tokens = signature
-            if len(tokens) >= 2 or (len(tokens) == 1 and len(tokens[0]) >= 5 and tokens[0].isalpha()):
+            if kind == 'paypal' or len(tokens) >= 2 or (len(tokens) == 1 and len(tokens[0]) >= 5 and tokens[0].isalpha()):
                 equivalent[signature].add(merchant)
             record_anchor(title, merchant, remembered=True)
 
@@ -221,6 +227,8 @@ class MerchantMatcher:
         if signature in self.ambiguous_equivalent:
             return None
         kind, words = signature
+        if kind == 'paypal':
+            return self.names.get('spotify', 'Spotify')
         if kind != 'purchase':
             return None
         anchor = words[0]
