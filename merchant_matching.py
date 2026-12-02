@@ -32,6 +32,16 @@ def _signature(value):
         # Bank terminal/card reference: not part of a store name.
         if tokens and tokens[0].isdigit():
             tokens = tokens[1:]
+    if not transfer and tokens:
+        # Bank terminal formats can include a group name, store number or ASCII spelling.
+        if tokens[:2] == ['coop', 'kvickly']:
+            tokens = tokens[1:]
+        elif tokens[0] in ('foetex', 'fotex'):
+            tokens[0] = 'føtex'
+        else:
+            lidl = re.fullmatch(r'lidl(\d{3})([^\W\d_]+)?', tokens[0])
+            if lidl:
+                tokens = ['lidl', lidl[1]] + ([lidl[2]] if lidl[2] else []) + tokens[1:]
     if not tokens or not any(any(c.isalpha() for c in token) for token in tokens):
         return None
     return ('transfer' if transfer else 'purchase', tuple(tokens))
