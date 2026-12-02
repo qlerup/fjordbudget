@@ -266,7 +266,20 @@ async function loadMerchantLibrary(){
     }).join(''):'<p class="small muted merchant-no-rules">Ingen gemte banktekster. Forhandleren findes kun på eksisterende posteringer.</p>';
     return `<article class="merchant-library-card" data-library-merchant="${esc(item.name)}"><div class="merchant-library-head"><div><h3>${esc(item.name)}</h3><p>${item.transactions} ${item.transactions===1?'postering':'posteringer'} · ${item.rule_count} ${item.rule_count===1?'gemt banktekst':'gemte banktekster'}${item.adjustable===false?' · Fast udgift':''}</p></div><div class="merchant-library-actions"><label class="merchant-fixed-toggle"><input type="checkbox" data-merchant-fixed="${esc(item.name)}" ${item.adjustable===false?'checked':''}><span>Fast udgift</span></label><button type="button" ${!item.transactions && !item.rules.length?'hidden':''} class="button quiet merchant-delete-button" data-delete-library-merchant="${esc(item.name)}">Slet forhandler</button></div></div><div class="merchant-rules">${item.shared_rules?.length?'<p class="small muted">'+item.shared_rules.length+' fælles banktekster</p>':''}${item.shared_rules?.length && !item.rules.length?'':rules}</div></article>`;
   }).join(''):'<div class="empty-state"><svg><use href="#icon-store"/></svg><h3>Ingen forhandlere endnu</h3><p>Når du tilknytter forhandlere til posteringer, vises de her.</p></div>';
+  filterMerchantLibrary();
 }
+function filterMerchantLibrary(){
+  const query=normalizedSearch($('merchantLibrarySearch').value);
+  const cards=$('merchantLibrary').querySelectorAll('[data-library-merchant]');
+  let matches=0;
+  for(const card of cards){
+    card.hidden=!normalizedSearch(card.dataset.libraryMerchant).includes(query);
+    if(!card.hidden)matches++;
+  }
+  $('merchantLibraryCount').textContent=String(matches);
+  $('merchantSearchEmpty').hidden=!query || !cards.length || matches>0;
+}
+$('merchantLibrarySearch').addEventListener('input',filterMerchantLibrary);
 window.loadMerchantLibrary=loadMerchantLibrary;
 function mergeNameKey(name){return name.toLocaleLowerCase('da').replace(/[^\p{L}\p{N}]/gu,'');}
 $('mergeServer').addEventListener('change',()=>{
