@@ -37,7 +37,8 @@ async function loadMerchantChoices(){
   if(merchantChoicesSource===requested && merchantChoices.length)return merchantChoices;
   const result=await api('/api/merchants?source='+encodeURIComponent(requested));
   if(requested!==source)return [];
-  merchantChoices=result.items;
+  const byName=new Intl.Collator('da-DK',{sensitivity:'base',numeric:true});
+  merchantChoices=result.items.sort((a,b)=>byName.compare(a.name,b.name));
   merchantChoicesSource=requested;
   return merchantChoices;
 }
