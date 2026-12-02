@@ -225,14 +225,24 @@ function openSavings(goal=null,goalType=goal?.goal_type || 'standard'){
     const hidden=account.included?'':' · skjult i overblikket';
     return '<label class="checkbox-row savings-analysis-account"><input type="checkbox" name="analysis_account_ids" value="'+esc(account.id)+'"'+(selected.has(account.id)?' checked':'')+'><span>'+esc(account.name)+suffix+hidden+'</span></label>';
   }).join(''):'<p class="small muted">Der er ingen tilgængelige konti i denne datakilde og valuta. Du kan gemme målet og vælge konti senere.</p>';
-  $('deadlineYear').value=new Date().getFullYear();
+  const currentYear=new Date().getFullYear();
+  const yearSelect=$('deadlineYear');
+  yearSelect.replaceChildren();
+  for(let year=currentYear;year<=currentYear+10;year++){
+    yearSelect.add(new Option(String(year),String(year)));
+  }
   if(goal){
     $('savingsName').value=goal.name;
     $('savingsAmount').value=formatSavingsAmount((goal.target_amount/100).toFixed(2).replace('.',','));
     $('savingsSavedAmount').value=formatSavingsAmount(((goal.manual_saved_amount ?? goal.saved_amount)/100).toFixed(2).replace('.',','));
     $('savingsAccount').value=goal.account_id || '';
     const [year,month]=goal.deadline.split('-');
-    $('deadlineYear').value=year;
+    if(Number(year)<currentYear || Number(year)>currentYear+10){
+      const savedYear=new Option(year+' (gemt)',year);
+      savedYear.disabled=true;
+      yearSelect.add(savedYear);
+    }
+    yearSelect.value=year;
     $('deadlineMonth').value=month;
     $('savingsFeatured').checked=!!goal.featured;
   }

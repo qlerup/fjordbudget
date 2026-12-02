@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/bank-guide.css?v=bank-guide-20261023">
   <script src="/static/bank-guide.js?v=bank-guide-20261023" defer></script>
   <script src="/static/app.js?v=bank-guide-20261023" defer></script>
-  <script src="/static/savings.js?v=house-goal-6" defer></script>
+  <script src="/static/savings.js?v=house-goal-7" defer></script>
   <script src="/static/merchants.js?v=category-merchant-choice-20261007" defer></script>
   <script src="/static/community.js?v=community-20261023" defer></script>
   <link rel="stylesheet" href="/static/community.css?v=community-20261023">
@@ -186,7 +186,7 @@
     </fieldset>
     <fieldset class="savings-account-filter"><legend>Spar op til og med</legend>
       <div class="savings-deadline-picker"><div>
-      <label for="deadlineYear">År</label><input id="deadlineYear" type="number" min="1" max="9999" step="1" required></div><div>
+      <label for="deadlineYear">År</label><select id="deadlineYear" required></select></div><div>
       <label for="deadlineMonth">Måned</label><select id="deadlineMonth" required>
         <option value="">Vælg måned</option>
         {% for month in ['Januar','Februar','Marts','April','Maj','Juni','Juli','August','September','Oktober','November','December'] %}
