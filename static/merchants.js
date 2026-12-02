@@ -272,12 +272,46 @@ async function loadMerchantLibrary(){
     const shared=item.shared_rules || [];
     const count=item.rules.length+shared.length;
     const bankTexts=count?`<details class="merchant-rules" ${expanded.has(item.name)?'open':''}><summary>Banktekster (${count})</summary>${rules}${shared.length?`<p class="small muted">Fælles banktekster</p><ul>${shared.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>`:''}</details>`:'';
-    return `<article class="merchant-library-card" data-library-merchant="${esc(item.name)}"><div class="merchant-library-head"><div><h3>${esc(item.name)}</h3><p>Brugt i alt <strong>${esc(spent)}</strong></p><p>${item.transactions} ${item.transactions===1?'postering':'posteringer'} · ${item.rule_count} ${item.rule_count===1?'gemt banktekst':'gemte banktekster'}${item.adjustable===false?' · Fast udgift':''}</p></div><div class="merchant-library-actions"><label class="merchant-fixed-toggle"><input type="checkbox" data-merchant-fixed="${esc(item.name)}" ${item.adjustable===false?'checked':''}><span>Fast udgift</span></label><button type="button" ${!item.transactions && !item.rules.length?'hidden':''} class="button quiet merchant-delete-button" data-delete-library-merchant="${esc(item.name)}">Slet forhandler</button></div></div>${bankTexts}</article>`;
+    return `<article class="merchant-library-card" data-library-merchant="${esc(item.name)}"><div class="merchant-library-head"><div><h3>${esc(item.name)}</h3><p>Brugt i alt <strong>${esc(spent)}</strong></p><p>${item.transactions} ${item.transactions===1?'postering':'posteringer'} · ${item.rule_count} ${item.rule_count===1?'gemt banktekst':'gemte banktekster'}${item.adjustable===false?' · Fast udgift':''}</p></div><div class="merchant-library-actions"><label class="merchant-fixed-toggle"><input type="checkbox" data-merchant-fixed="${esc(item.name)}" ${item.adjustable===false?'checked':''}><span>Fast udgift</span></label><button type="button" ${!item.transactions && !item.rules.length?'hidden':''} class="button quiet merchant-delete-button" data-delete-library-merchant="${esc(item.name)}">Slet forhandler</button></div></div>${bankTexts}${item.transactions?`<details class="merchant-postings" data-source="${esc(source)}"><summary>Posteringer (${item.transactions})</summary><div data-posting-list></div><button type="button" class="button quiet" data-more-postings hidden>Vis flere</button><p class="small" role="status"></p></details>`:''}</article>`;
   }
   $('unusedMerchantCards').innerHTML=result.items.filter(item=>item.transactions===0).map(merchantCard).join('');
   $('usedMerchants').innerHTML=result.items.length?result.items.filter(item=>item.transactions>0).map(merchantCard).join(''):'<div class="empty-state"><svg><use href="#icon-store"/></svg><h3>Ingen forhandlere endnu</h3><p>Når du tilknytter forhandlere til posteringer, vises de her.</p></div>';
   filterMerchantLibrary();
 }
+async function loadMerchantPostings(details){
+  if(details.dataset.loading)return;
+  details.dataset.loading='1';
+  const page=Number(details.dataset.page || 0)+1;
+  const more=details.querySelector('[data-more-postings]'),status=details.querySelector('[role=status]');
+  more.disabled=true;status.textContent='Henter posteringer…';
+  try{
+    const params=new URLSearchParams({source:details.dataset.source,merchant:details.closest('article').dataset.libraryMerchant,page});
+    const result=await api('/api/merchant-library/transactions?'+params);
+    const list=details.querySelector('[data-posting-list]');
+    for(const row of result.items){
+      const entry=document.createElement('div');entry.className='merchant-rule-row';
+      const copy=document.createElement('div'),text=document.createElement('strong'),meta=document.createElement('small');
+      text.textContent=row.description;
+      meta.textContent=[row.booked_on.split('-').reverse().join('.'),row.account,row.category].join(' · ');
+      copy.append(text,meta);
+      const amount=document.createElement('strong');amount.textContent=money(row.amount,row.currency,2);
+      entry.append(copy,amount);list.append(entry);
+    }
+    details.dataset.page=String(page);
+    more.hidden=!result.has_more;
+    more.textContent='Vis flere';
+    status.textContent=list.childElementCount?'':'Ingen posteringer.';
+  }catch(error){status.textContent=error.message;more.hidden=false;more.textContent='Prøv igen';}
+  finally{delete details.dataset.loading;more.disabled=false;}
+}
+$('merchantLibrary').addEventListener('toggle',event=>{
+  const details=event.target;
+  if(details.matches('.merchant-postings') && details.open && !details.dataset.page)loadMerchantPostings(details);
+},true);
+$('merchantLibrary').addEventListener('click',event=>{
+  const button=event.target.closest('[data-more-postings]');
+  if(button)loadMerchantPostings(button.closest('details'));
+});
 function filterMerchantLibrary(){
   const query=normalizedSearch($('merchantLibrarySearch').value);
   const cards=$('merchantLibrary').querySelectorAll('[data-library-merchant]');

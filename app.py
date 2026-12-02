@@ -275,6 +275,23 @@ def create_app(config=None):
             apply_learned_merchants(db,'live')
         return jsonify(ok=True)
 
+    @app.get('/api/merchant-library/transactions')
+    def merchant_transactions():
+        source = request.args.get('source', 'demo')
+        name = request.args.get('merchant', '').strip()
+        page = int(request.args.get('page', 1))
+        if source not in ('demo', 'live') or not name or page < 1:
+            raise ValueError('Ugyldig forhandler eller side.')
+        with connect(db_path) as db:
+            db.create_function('merchant_key', 1, merchant_key, deterministic=True)
+            rows = db.execute("""SELECT t.booked_on,t.description,t.amount,t.currency,t.category,
+                                        COALESCE(a.custom_name,a.name) account
+                                 FROM transactions t JOIN accounts a ON a.id=t.account_id
+                                 WHERE a.source=? AND t.merchant IS NOT NULL AND merchant_key(t.merchant)=?
+                                 ORDER BY t.booked_on DESC,t.id DESC LIMIT 26 OFFSET ?""",
+                              (source,merchant_key(name),(page-1)*25)).fetchall()
+        return jsonify(items=[dict(row) for row in rows[:25]],has_more=len(rows)>25)
+
     @app.route('/api/merchant-library', methods=['GET', 'PATCH', 'DELETE'])
     def merchant_library():
         source = request.args.get('source', 'demo')
