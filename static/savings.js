@@ -177,7 +177,7 @@ function updatePurchaseTotal(){
     $('savingsAmount').value='';
     return;
   }
-  const [price,enteredDeposit,fee,rate,insurance,advisor]=amounts.map(BigInt);
+  const [price,enteredDeposit,insurance,advisor]=amounts.map(BigInt);
   const defaultDeposit=(price+10n)/20n;
   $('down_payment').placeholder=displayPurchaseAmount(Number(defaultDeposit));
   const deposit=$('down_payment').value ? enteredDeposit : defaultDeposit;
@@ -187,6 +187,8 @@ function updatePurchaseTotal(){
   const currency=$('currency').value;
   $('mortgageTotal').textContent=borrowed<0n?'–':money(Number(mortgage),currency,2);
   $('bankLoanTotal').textContent=borrowed<0n?'–':money(Number(borrowed-mortgage),currency,2);
+  const fee=BigInt($('housePurchaseFields').dataset.deedFee);
+  const rate=BigInt($('housePurchaseFields').dataset.deedRate);
   const deed=fee+(price*rate+5000n)/10000n;
   $('deedTotal').textContent=money(Number(deed),$('currency').value,2);
   const registration=loan=>loan>0n ? 182500n+(loan+40n)/80n : 0n;
@@ -235,10 +237,12 @@ function openSavings(goal=null,goalType=goal?.goal_type || 'standard'){
     $('savingsFeatured').checked=!!goal.featured;
   }
   if(house){
+    const fee=goal?.deed_fee ?? 185000, rate=goal?.deed_rate ?? 60;
+    Object.assign($('housePurchaseFields').dataset,{deedFee:fee,deedRate:rate});
+    $('deedTerms').textContent='('+money(fee,$('currency').value,0)+' + '+(rate/100).toLocaleString('da-DK')+' % af husets pris)';
     for(const key of ['insurance_cost','advisor_cost'])$(key+'Enabled').checked=goal?.[key]!=null;
     for(const field of purchaseFields){
-      const defaults={deed_fee:185000,deed_rate:60};
-      const amount=goal?.[field.name] ?? defaults[field.name];
+      const amount=goal?.[field.name];
       if(field.name==='down_payment' && goal?.house_price!=null && amount===Math.floor((goal.house_price+10)/20))continue;
       if(amount!=null)field.value=displayPurchaseAmount(amount);
     }

@@ -461,10 +461,15 @@ def create_app(config=None):
             if any(key in body for key in ('house_price', 'down_payment', 'deed_fee', 'deed_rate')):
                 price = cents(body.get('house_price'))
                 deposit = cents(body['down_payment']) if 'down_payment' in body else (price + 10) // 20
-                fee = cents(body.get('deed_fee', 1850))
-                rate = cents(body.get('deed_rate', '0.6'))
-                if fee < 0 or not 0 <= rate <= 10000:
-                    raise ValueError('Skødets faste beløb skal være mindst 0, og procenten skal ligge mellem 0 og 100.')
+                fee, rate = 185000, 60
+                if goal_id is not None:
+                    with connect(db_path) as db:
+                        terms = db.execute("""SELECT h.deed_fee,h.deed_rate FROM house_purchase_costs h
+                                              JOIN savings_goals g ON g.id=h.goal_id
+                                              WHERE g.id=? AND g.source=? AND g.currency=?""",
+                                           (goal_id, source, currency)).fetchone()
+                    if terms:
+                        fee, rate = terms
                 deed = fee + (price * rate + 5000) // 10000
                 if price <= 0 or not 0 <= deposit <= price or deed < 0:
                     raise ValueError('Husets pris skal være positiv. Udbetalingen skal ligge mellem 0 og husets pris, og skødeudgiften skal være mindst 0.')
