@@ -199,7 +199,7 @@ def create_app(config=None):
             key = merchant_key(name)
             item = grouped.get(key)
             if item is None:
-                item = {'name': name, 'transactions': 0, 'rules': [], '_best': weight,
+                item = {'name': name, 'transactions': 0, 'spent': {}, 'rules': [], '_best': weight,
                         'adjustable': preferences.get(key, True)}
                 grouped[key] = item
             elif weight > item['_best']:
@@ -213,6 +213,15 @@ def create_app(config=None):
                GROUP BY t.merchant''', (source,)):
             item = ensure(row['merchant'], int(row['transactions']))
             item['transactions'] += int(row['transactions'])
+
+        for row in db.execute(
+            """SELECT t.merchant,t.currency,SUM(-t.amount) total
+               FROM transactions t JOIN accounts a ON a.id=t.account_id
+               WHERE a.source=? AND t.amount<0 AND trim(t.merchant)!=''
+               GROUP BY t.merchant,t.currency""", (source,)):
+            spent = grouped[merchant_key(row['merchant'])]['spent']
+            currency = row['currency']
+            spent[currency] = spent.get(currency, 0) + row['total']
 
         for row in db.execute('SELECT title,merchant FROM merchant_rules WHERE source=? ORDER BY merchant,title', (source,)):
             item = ensure(row['merchant'])
