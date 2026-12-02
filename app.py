@@ -460,7 +460,7 @@ def create_app(config=None):
             purchase = None
             if any(key in body for key in ('house_price', 'down_payment', 'deed_fee', 'deed_rate')):
                 price = cents(body.get('house_price'))
-                deposit = cents(body.get('down_payment'))
+                deposit = cents(body['down_payment']) if 'down_payment' in body else (price + 10) // 20
                 fee = cents(body.get('deed_fee', 1850))
                 rate = cents(body.get('deed_rate', '0.6'))
                 if fee < 0 or not 0 <= rate <= 10000:

@@ -168,11 +168,21 @@ function displayPurchaseAmount(cents){
 function updatePurchaseTotal(){
   const amounts=purchaseFields.map(field=>Math.round(Number(purchaseValue(field))*100));
   if(!amounts.every(Number.isSafeInteger)){
-    $('deedTotal').textContent='–';
+    for(const id of ['mortgageTotal','bankLoanTotal','deedTotal'])$(id).textContent='–';
+    $('down_payment').placeholder='0';
     $('savingsAmount').value='';
     return;
   }
-  const [price,deposit,fee,rate]=amounts.map(BigInt);
+  const [price,enteredDeposit,fee,rate]=amounts.map(BigInt);
+  const defaultDeposit=(price+10n)/20n;
+  $('down_payment').placeholder=displayPurchaseAmount(Number(defaultDeposit));
+  const deposit=$('down_payment').value ? enteredDeposit : defaultDeposit;
+  const borrowed=price-deposit;
+  const mortgageLimit=(price*80n+50n)/100n;
+  const mortgage=borrowed<mortgageLimit ? borrowed : mortgageLimit;
+  const currency=$('currency').value;
+  $('mortgageTotal').textContent=borrowed<0n?'–':money(Number(mortgage),currency,2);
+  $('bankLoanTotal').textContent=borrowed<0n?'–':money(Number(borrowed-mortgage),currency,2);
   const deed=fee+(price*rate+5000n)/10000n;
   $('deedTotal').textContent=money(Number(deed),$('currency').value,2);
   $('savingsAmount').value=displayPurchaseAmount(Number(deposit+deed));
@@ -217,6 +227,7 @@ function openSavings(goal=null,goalType=goal?.goal_type || 'standard'){
     for(const field of purchaseFields){
       const defaults={deed_fee:185000,deed_rate:60};
       const amount=goal?.[field.name] ?? defaults[field.name];
+      if(field.name==='down_payment' && goal?.house_price!=null && amount===Math.floor((goal.house_price+10)/20))continue;
       if(amount!=null)field.value=displayPurchaseAmount(amount);
     }
     updatePurchaseTotal();
@@ -277,6 +288,7 @@ $('savingsForm').addEventListener('submit',async event=>{
     values.goal_type=form.dataset.goalType;
     if(values.goal_type==='house'){
       for(const field of purchaseFields)values[field.name]=purchaseValue(field);
+      if(!$('down_payment').value)delete values.down_payment;
     }
     values.target_amount=values.target_amount.replaceAll('.','').replace(',','.');
     values.saved_amount=(values.saved_amount || '0').replaceAll('.','').replace(',','.');
